@@ -1,6 +1,6 @@
 #!/bin/bash
 # Stage A of the expanded benchmark: base models + SHAP ground truth for every dataset.
-# One array task per dataset (46 in the frozen registry). Each task runs the five base-model
+# One array task per dataset (the frozen registry has 46; N is read from it). Each task runs the five base-model
 # families in parallel, one process per family, so every experiment uses the same setup.
 # Finished pairs are skipped (--resume), so resubmitting the whole array after a failure or
 # timeout is safe. CPU only.
@@ -34,7 +34,14 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export TQDM_MININTERVAL=60
 
 FAMILIES="random_forest xgboost mlp logreg knn"
-N_SHARDS=46
+# One shard per dataset: N is the registry size, never typed by hand. (Not
+# SLURM_ARRAY_TASK_COUNT: resubmitting a few failed tasks would shrink it and change the
+# dataset every index maps to.) Keep the --array range above at 0-(N-1).
+N_SHARDS=$(python -c "from explainerpfn.datasets import REGISTRY; print(len(REGISTRY))")
+if [ "${SLURM_ARRAY_TASK_ID}" -ge "${N_SHARDS}" ]; then
+  echo "array index ${SLURM_ARRAY_TASK_ID} >= ${N_SHARDS} datasets: fix --array" >&2
+  exit 1
+fi
 mkdir -p logs/ground_truth
 
 echo "task ${SLURM_ARRAY_TASK_ID}/${N_SHARDS} on $(hostname), families: ${FAMILIES}"
