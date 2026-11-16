@@ -9,7 +9,7 @@
 #   Smoke test without touching the real outputs: PRED=~/smoke/pred LOGS=~/smoke/logs sbatch --array=0 ...
 # Results: notebooks/paper_results/pickles/predictions/<family>/epfn/<dataset>.pkl
 #   (explanations under the results-pickle keys) and
-#   logs/benchmarks/stage_b/epfn/<family>/shard<i>.csv (corr, jaccard, spearman, time).
+#   logs/benchmarks/evaluation/epfn/<family>/shard<i>.csv (corr, jaccard, spearman, time).
 #SBATCH --job-name=epfn_eval
 #SBATCH --output=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.out
 #SBATCH --error=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.err
@@ -30,7 +30,7 @@ export TQDM_MININTERVAL=60
 FAMILIES="${FAMILIES:-random_forest xgboost mlp logreg knn}"
 GT=notebooks/paper_results/pickles/ground_truth
 PRED="${PRED:-notebooks/paper_results/pickles/predictions}"
-LOGS="${LOGS:-logs/benchmarks/stage_b}"
+LOGS="${LOGS:-logs/benchmarks/evaluation}"
 # One shard per dataset: N is the registry size (see compute_ground_truth.SLURM).
 N_SHARDS=$(python -c "from explainerpfn.datasets import REGISTRY; print(len(REGISTRY))")
 if [ "${SLURM_ARRAY_TASK_ID}" -ge "${N_SHARDS}" ]; then

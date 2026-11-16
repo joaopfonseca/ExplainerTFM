@@ -8,7 +8,7 @@
 #   Smoke test without touching the real outputs: PRED=~/smoke/pred LOGS=~/smoke/logs sbatch --array=0 ...
 # Results: notebooks/paper_results/pickles/predictions/<family>/surrogates/<dataset>.pkl
 #   (keys <predictor>_n<n> and <predictor>_n<n>_time) and
-#   logs/benchmarks/stage_b/surrogates/<family>/shard<i>.csv.
+#   logs/benchmarks/evaluation/surrogates/<family>/shard<i>.csv.
 #SBATCH --job-name=epfn_surr
 #SBATCH --output=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.out
 #SBATCH --error=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.err
@@ -29,7 +29,7 @@ export TQDM_MININTERVAL=60
 FAMILIES="${FAMILIES:-random_forest xgboost mlp logreg knn}"
 GT=notebooks/paper_results/pickles/ground_truth
 PRED="${PRED:-notebooks/paper_results/pickles/predictions}"
-LOGS="${LOGS:-logs/benchmarks/stage_b}"
+LOGS="${LOGS:-logs/benchmarks/evaluation}"
 N_SHARDS=$(python -c "from explainerpfn.datasets import REGISTRY; print(len(REGISTRY))")
 if [ "${SLURM_ARRAY_TASK_ID}" -ge "${N_SHARDS}" ]; then
   echo "array index ${SLURM_ARRAY_TASK_ID} >= ${N_SHARDS} datasets: fix --array" >&2
