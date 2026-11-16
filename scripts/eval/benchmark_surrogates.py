@@ -32,7 +32,6 @@ import numpy as np
 import shap
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -45,6 +44,7 @@ from _common import (  # noqa: E402
     LOGS_DIR,
     TABPFN_MODEL,
     load_results,
+    nested_samples,
     safe_corr,
     safe_spearman,
     shard_items,
@@ -152,6 +152,7 @@ def main():
         score_fit = np.concatenate([s_train, s_test], axis=0)
         k = max(1, int(X_test.shape[1] * args.jaccard_perc))
 
+        labelled = {}  # protocol -> exact-SHAP-labelled largest sample
         for protocol, n in product(args.protocols, args.n_samples):
             if protocol == "aligned":
                 pool_X, pool_lab = X_fit, score_fit
@@ -162,12 +163,21 @@ def main():
             else:
                 raise ValueError(protocol)
 
-            X_s, _, lab_s, _ = train_test_split(
-                pool_X, pool_lab, train_size=n, random_state=args.random_state
-            )
-            t0 = time.time()
-            shap_s = explainer(scaler.transform(X_s)).values[:, :, -1]
-            shap_time = time.time() - t0
+            # The samples of every size are nested (see nested_samples): label the largest one
+            # once with exact SHAP and slice it for the smaller sizes. Same rows, same order
+            # and the same exact values as one SHAP pass per size.
+            if protocol not in labelled:
+                X_max, lab_max, slices = nested_samples(
+                    pool_X, pool_lab, args.n_samples, args.random_state
+                )
+                t0 = time.time()
+                shap_max = explainer(scaler.transform(X_max)).values[:, :, -1]
+                labelled[protocol] = (
+                    X_max, lab_max, shap_max, slices, (time.time() - t0) / len(X_max)
+                )
+            X_max, lab_max, shap_max, slices, shap_per_row = labelled[protocol]
+            X_s, lab_s, shap_s = X_max[slices[n]], lab_max[slices[n]], shap_max[slices[n]]
+            shap_time = shap_per_row * n  # labelling cost attributed to this size
             Xy_sample = np.concatenate([X_s, lab_s.reshape(-1, 1)], axis=1)
             Xy_test = np.concatenate([X_test, test_lab.reshape(-1, 1)], axis=1)
 

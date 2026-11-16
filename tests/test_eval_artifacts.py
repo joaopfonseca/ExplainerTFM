@@ -54,3 +54,16 @@ def test_write_pickle_atomic(tmp_path):
     common.write_pickle_atomic(path, {"a": 1})
     assert pickle.load(open(path, "rb")) == {"a": 1}
     assert not list(path.parent.glob("*.tmp"))
+
+
+def test_nested_samples_match_the_per_size_split():
+    from sklearn.model_selection import train_test_split
+
+    rng = np.random.default_rng(0)
+    X, lab = rng.normal(size=(500, 4)), rng.normal(size=500)
+    sizes = [2, 4, 6, 8, 10]
+    X_max, lab_max, slices = common.nested_samples(X, lab, sizes, random_state=42)
+    for n in sizes:
+        X_n, _, lab_n, _ = train_test_split(X, lab, train_size=n, random_state=42)
+        np.testing.assert_array_equal(X_max[slices[n]], X_n)
+        np.testing.assert_array_equal(lab_max[slices[n]], lab_n)

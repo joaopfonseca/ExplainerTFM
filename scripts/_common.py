@@ -221,3 +221,21 @@ def load_results(name_or_path: str | os.PathLike = "mlp"):
         )
     with open(path, "rb") as handle:
         return pickle.load(handle)
+
+
+def nested_samples(pool_X, pool_lab, sizes, random_state=42):
+    """The few-shot training samples of every size, drawn once.
+
+    ``train_test_split(pool, train_size=n, random_state=s)`` takes the last ``n`` rows of one
+    fixed permutation, so the samples are nested: the sample of size ``n`` is the last ``n`` rows
+    of the largest one. Returns ``(X_max, lab_max, {n: slice})`` such that
+    ``X_max[slices[n]]`` equals the sample the per-size split would draw (same rows, same order),
+    which lets the caller label the largest sample once and reuse it for every size.
+    """
+    from sklearn.model_selection import train_test_split
+
+    n_max = max(sizes)
+    X_max, _, lab_max, _ = train_test_split(
+        pool_X, pool_lab, train_size=n_max, random_state=random_state
+    )
+    return X_max, lab_max, {n: slice(n_max - n, n_max) for n in sizes}
