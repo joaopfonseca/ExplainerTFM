@@ -6,6 +6,7 @@
 # datasets whose artifact is missing are skipped, and a later resubmission (--resume) fills
 # them in. Safe to resubmit the whole array.
 #   sbatch scripts/slurm/evaluate_epfn.SLURM
+#   Smoke test without touching the real outputs: PRED=~/smoke/pred LOGS=~/smoke/logs sbatch --array=0 ...
 # Results: notebooks/paper_results/pickles/predictions/<family>/epfn/<dataset>.pkl
 #   (explanations under the results-pickle keys) and
 #   logs/benchmarks/stage_b/epfn/<family>/shard<i>.csv (corr, jaccard, spearman, time).
@@ -28,7 +29,8 @@ export TQDM_MININTERVAL=60
 
 FAMILIES="${FAMILIES:-random_forest xgboost mlp logreg knn}"
 GT=notebooks/paper_results/pickles/ground_truth
-PRED=notebooks/paper_results/pickles/predictions
+PRED="${PRED:-notebooks/paper_results/pickles/predictions}"
+LOGS="${LOGS:-logs/benchmarks/stage_b}"
 # One shard per dataset: N is the registry size (see compute_ground_truth.SLURM).
 N_SHARDS=$(python -c "from explainerpfn.datasets import REGISTRY; print(len(REGISTRY))")
 if [ "${SLURM_ARRAY_TASK_ID}" -ge "${N_SHARDS}" ]; then
@@ -39,7 +41,7 @@ fi
 status=0
 for family in ${FAMILIES}; do
   [ -d "${GT}/${family}" ] || { echo "no artifacts for ${family}, skipping"; continue; }
-  mkdir -p "logs/benchmarks/stage_b/epfn/${family}"
+  mkdir -p "${LOGS}/epfn/${family}"
   echo "== task ${SLURM_ARRAY_TASK_ID}/${N_SHARDS} ${family} on $(hostname)"
   python -u scripts/eval/benchmark_checkpoints.py \
     --results-pkl "${GT}/${family}" \
@@ -47,7 +49,7 @@ for family in ${FAMILIES}; do
     --device auto --inference-precision float32 --mode auto \
     --shard "${SLURM_ARRAY_TASK_ID}/${N_SHARDS}" \
     --save-predictions "${PRED}/${family}" --resume \
-    --output "logs/benchmarks/stage_b/epfn/${family}/shard${SLURM_ARRAY_TASK_ID}.csv" \
+    --output "${LOGS}/epfn/${family}/shard${SLURM_ARRAY_TASK_ID}.csv" \
     || status=1
 done
 echo "task ${SLURM_ARRAY_TASK_ID} finished with status ${status}"

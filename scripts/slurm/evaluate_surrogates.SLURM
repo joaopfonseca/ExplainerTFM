@@ -5,6 +5,7 @@
 # One array task per dataset; each task loops over the five families. Needs the Stage A
 # artifacts. Safe to resubmit the whole array (--resume).
 #   sbatch scripts/slurm/evaluate_surrogates.SLURM
+#   Smoke test without touching the real outputs: PRED=~/smoke/pred LOGS=~/smoke/logs sbatch --array=0 ...
 # Results: notebooks/paper_results/pickles/predictions/<family>/surrogates/<dataset>.pkl
 #   (keys <predictor>_n<n> and <predictor>_n<n>_time) and
 #   logs/benchmarks/stage_b/surrogates/<family>/shard<i>.csv.
@@ -27,7 +28,8 @@ export TQDM_MININTERVAL=60
 
 FAMILIES="${FAMILIES:-random_forest xgboost mlp logreg knn}"
 GT=notebooks/paper_results/pickles/ground_truth
-PRED=notebooks/paper_results/pickles/predictions
+PRED="${PRED:-notebooks/paper_results/pickles/predictions}"
+LOGS="${LOGS:-logs/benchmarks/stage_b}"
 N_SHARDS=$(python -c "from explainerpfn.datasets import REGISTRY; print(len(REGISTRY))")
 if [ "${SLURM_ARRAY_TASK_ID}" -ge "${N_SHARDS}" ]; then
   echo "array index ${SLURM_ARRAY_TASK_ID} >= ${N_SHARDS} datasets: fix --array" >&2
@@ -37,14 +39,14 @@ fi
 status=0
 for family in ${FAMILIES}; do
   [ -d "${GT}/${family}" ] || { echo "no artifacts for ${family}, skipping"; continue; }
-  mkdir -p "logs/benchmarks/stage_b/surrogates/${family}"
+  mkdir -p "${LOGS}/surrogates/${family}"
   echo "== task ${SLURM_ARRAY_TASK_ID}/${N_SHARDS} ${family} on $(hostname)"
   python -u scripts/eval/benchmark_surrogates.py \
     --results-pkl "${GT}/${family}" \
     --protocols original --n-samples 2 4 6 8 10 --random-state 42 --device auto \
     --shard "${SLURM_ARRAY_TASK_ID}/${N_SHARDS}" \
     --save-predictions "${PRED}/${family}/surrogates" --resume \
-    --output "logs/benchmarks/stage_b/surrogates/${family}/shard${SLURM_ARRAY_TASK_ID}.csv" \
+    --output "${LOGS}/surrogates/${family}/shard${SLURM_ARRAY_TASK_ID}.csv" \
     || status=1
 done
 echo "task ${SLURM_ARRAY_TASK_ID} finished with status ${status}"
