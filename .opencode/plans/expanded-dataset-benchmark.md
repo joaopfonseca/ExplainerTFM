@@ -68,7 +68,8 @@ families instead of only RF.
 - At most 20% missing values (numerics median-imputed).
 - Numeric-only, dropping categorical columns, to match the current protocol.
 - Multiclass targets binarised majority-vs-rest, matching the current protocol.
-- Non-degenerate: base-model AUC ≥ 0.55 and `shap.std() > 1e-8`.
+- Non-degenerate: base-model AUC ≥ 0.55 and `shap.std() > 1e-8`. Outcome on the full run: only
+  Thoracic Surgery Data fails (AUC 0.42-0.50, all families) and is excluded; 45 datasets are analysed.
 - Deduplicated by name and by content hash (e.g. Heart vs Cleveland).
 - Dataset must not appear in training (training is synthetic, so all real
   datasets qualify).

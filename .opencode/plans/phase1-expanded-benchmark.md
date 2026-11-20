@@ -1,7 +1,7 @@
 # Phase 1 — Expanded benchmark run
 
-Status: **Stage A implemented and smoke-tested** (`compute_ground_truth.py`); timing probe,
-Stage B adaptation and the full run are still pending.
+Status: **Stage A and Stage B complete** (all 230 ground-truth pairs, 230 EPFN and 230 surrogate
+prediction sets on the cluster, no failures). Timing experiments and Phase 2 are pending.
 
 Parent plan: `.opencode/plans/expanded-dataset-benchmark.md`. Input: the frozen
 registry from Phase 0 (`explainerpfn.datasets.ExpandedDatasets`, 46 datasets).
@@ -149,3 +149,9 @@ Rules, so that results stay reproducible:
 2. SHAP cost: uniform 2,000-row cap; approximate SHAP (permutation; tree SHAP was
    rejected, see Cost control) when exact is too slow, chosen by a frozen timing-probe table.
 3. Equivalence gate: try 1e-9; relax to the tightest tolerance that holds and document it.
+4. Quality filter (applied in Phase 2): one dataset, THORACIC SURGERY DATA, is excluded
+   from the analysis (and the paper's tables): its base models are at or below chance in
+   all five families (test AUC 0.415 to 0.500, pre-registered threshold 0.55). No other pair
+   fails (`AUC >= 0.55`; `shap.std() > 1e-8` never binds, minimum 0.014). The analysis covers
+   45 datasets; the artifacts and predictions of Thoracic Surgery stay on disk and the
+   exclusion is stated in the paper.
