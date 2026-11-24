@@ -102,3 +102,16 @@ def test_summary_and_paired_comparison():
 
 def test_excluded_dataset_is_thoracic_surgery():
     assert em.excluded_slugs() == {"thoracicsurgerydata"}
+
+
+def test_linear_gate_passes_through_linear_shap_only_when_fit_is_good():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(120, 3))
+    coef = np.array([1.0, -2.0, 0.5])
+    epfn = rng.normal(size=(30, 3))
+    pred, r2, used = em.linear_gate(X[:90], X[90:], X @ coef, epfn)
+    assert used and r2 > 0.99
+    np.testing.assert_allclose(pred, coef * (X[90:] - X.mean(0)), atol=1e-8)
+    pred, r2, used = em.linear_gate(X[:90], X[90:], rng.normal(size=120), epfn)
+    assert not used and r2 < 0.9
+    np.testing.assert_array_equal(pred, epfn)

@@ -13,8 +13,13 @@ writes, under ``notebooks/paper_results/csv/``:
     mean over datasets of every metric per (family, bucket, method) with a 95% bootstrap CI
     obtained by resampling datasets.
 ``expanded_paired.csv``
-    EPFN minus every other method, per (family, bucket, metric): mean difference, 95% CI
-    (paired dataset bootstrap), win rate and a two-sided Wilcoxon signed-rank p-value.
+    ``reference`` (EPFN, EPFN+gate) minus every other method, per (family, bucket, metric): mean
+    difference, 95% CI (paired dataset bootstrap), win rate and a two-sided Wilcoxon p-value.
+
+``EPFN+gate`` is a separate variant, not the frozen model: if a linear regression of the base-model
+scores on the features (fitted on the rows EPFN sees, no labels or SHAP) reaches
+R^2 >= ``GATE_R2``, the closed-form SHAP of that regression, ``coef * (x - mean)``, replaces
+EPFN's output. The threshold 0.9 was fixed before looking at the results.
 
 Datasets in ``EXCLUDED`` fail the pre-registered non-degeneracy criterion (base-model AUC >= 0.55)
 and are left out of every aggregate (``--include-excluded`` keeps them).
@@ -32,6 +37,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from scipy.stats import rankdata, wilcoxon
+from sklearn.linear_model import LinearRegression
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -57,6 +63,9 @@ BUCKETS = ["[3,7)", "[7,11)", "[11,15)"]
 METRICS = ["pearson", "spearman", "jaccard"]
 RANDOM_STATE = 42
 JACCARD_PERC = 1.0 / 3.0
+GATE_R2 = 0.9
+GATE = "EPFN+gate"
+REFERENCES = ["EPFN", GATE]
 
 # Method label -> (file, key). Labels follow make_tables.py.
 METHODS: dict[str, tuple[str, str]] = {
@@ -147,6 +156,16 @@ def pair_metrics(family: str, dataset: str, meta: dict, shap: np.ndarray,
     return rows
 
 
+def linear_gate(X_train, X_test, scores, epfn_pred, threshold: float = GATE_R2):
+    """``(prediction, r2, gated)``: linear-fit SHAP when R^2 >= threshold, else ``epfn_pred``."""
+    X_fit = np.vstack([np.asarray(X_train, float), np.asarray(X_test, float)])
+    fit = LinearRegression().fit(X_fit, np.asarray(scores, float))
+    r2 = float(fit.score(X_fit, np.asarray(scores, float)))
+    if r2 < threshold:
+        return np.asarray(epfn_pred, float), r2, False
+    return fit.coef_ * (np.asarray(X_test, float) - X_fit.mean(0)), r2, True
+
+
 def _load_pair(root: Path, family: str, slug: str):
     with open(root / "ground_truth" / family / f"{slug}.pkl", "rb") as f:
         gt = pickle.load(f)
@@ -166,7 +185,13 @@ def _load_pair(root: Path, family: str, slug: str):
 
 def _worker(root, family, slug, meta, n_boot):
     gt, preds, times = _load_pair(Path(root), family, slug)
-    meta = {**meta, "n_test": int(gt["n_test"]), "test_auc": float(gt["test_auc"])}
+    gated, r2, used = linear_gate(
+        gt["X_train"], gt["X_test"],
+        np.concatenate([gt["y_train_scores"], gt["y_test_scores"]]), preds["EPFN"])
+    preds[GATE] = gated
+    times[GATE] = times.get("EPFN", np.nan)  # the linear fit is negligible next to EPFN
+    meta = {**meta, "n_test": int(gt["n_test"]), "test_auc": float(gt["test_auc"]),
+            "gate_r2": r2, "gate_used": used}
     return pair_metrics(family, gt["dataset"], meta, gt["shap"], preds, times, n_boot)
 
 
@@ -290,7 +315,8 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     per_dataset.to_csv(out / "expanded_per_dataset.csv", index=False)
     summarize(per_dataset, args.n_boot_datasets).to_csv(out / "expanded_summary.csv", index=False)
-    paired_comparison(per_dataset, args.n_boot_datasets).to_csv(
+    pd.concat([paired_comparison(per_dataset, args.n_boot_datasets, reference=ref)
+               .assign(reference=ref) for ref in REFERENCES], ignore_index=True).to_csv(
         out / "expanded_paired.csv", index=False)
     print(f"wrote {len(per_dataset)} rows to {out}")
     return 0
