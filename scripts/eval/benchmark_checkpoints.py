@@ -60,8 +60,28 @@ def _prediction_path(save_dir, label, dataset_name):
     return Path(save_dir) / label / f"{slug}.pkl"
 
 
+def _parse_r2_threshold(value):
+    """``--r2-threshold``: a number in (0, 1], or ``none`` (raw model, no passthrough)."""
+    return None if str(value).lower() in ("none", "null", "") else float(value)
+
+
 def _prediction_record(xai, dataset_name, label, exp, scores, elapsed):
-    """Explanations under the keys of the results pickles (see base_model_families.py)."""
+    """Explanations under the keys of the results pickles (see base_model_families.py).
+
+    When the linear passthrough fired, ``exp`` is already the exact SHAP of the linear fit: it
+    is stored unchanged under every key (no sqrt(d) scaling, no correction).
+    """
+    if getattr(xai, "passthrough_active_", False):
+        return {
+            "dataset": dataset_name,
+            "model": label,
+            "explainerpfn": exp,
+            "explainerpfn_statistical+additive": exp,
+            "explainerpfn_additive": exp,
+            "explainerpfn_time": elapsed,
+            "passthrough_active": True,
+            "passthrough_r2": float(xai.passthrough_r2_),
+        }
     return {
         "dataset": dataset_name,
         "model": label,
@@ -73,6 +93,8 @@ def _prediction_record(xai, dataset_name, label, exp, scores, elapsed):
             scores, exp - exp.mean(axis=0), kind=["additive"]
         ),
         "explainerpfn_time": elapsed,
+        "passthrough_active": False,
+        "passthrough_r2": getattr(xai, "passthrough_r2_", None),
     }
 
 
@@ -134,6 +156,13 @@ def main():
         default=["statistical", "additive"],
         help="Explanation corrections applied before scoring, matching the "
         "paper protocol. Use 'none' to score raw predictions.",
+    )
+    parser.add_argument(
+        "--r2-threshold",
+        default="none",
+        help="ExplainerPFN(r2_threshold=...): pairs whose scores are fitted by a linear "
+        "regression with at least this R^2 get the exact linear SHAP instead of the model's "
+        "output (and no correction). 'none' (default) scores the raw model.",
     )
     parser.add_argument(
         "--shard",
@@ -213,7 +242,7 @@ def main():
                         device=args.device,
                         inference_precision=inference_precision,
                         correction_clamp=args.correction_clamp,
-                        r2_threshold=None,  # raw model; the passthrough is applied afterwards
+                        r2_threshold=_parse_r2_threshold(args.r2_threshold),
                     )
                     xai.fit(X_fit[:, perm], y_fit)
                     # A joint head embedded in the checkpoint is auto-loaded
@@ -234,7 +263,7 @@ def main():
                         pred_path,
                         _prediction_record(xai, dataset_name, label, exp, y_test, elapsed),
                     )
-                if args.corrections == ["none"]:
+                if args.corrections == ["none"] or xai.passthrough_active_:
                     corrected = exp
                 else:
                     corrected = xai.apply_correction(
