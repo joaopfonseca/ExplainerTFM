@@ -157,7 +157,8 @@ def main() -> None:
     # --- Example used for the ground-truth / reconstructed panels ---
     df, dag = sample_dag_dataframe(generator, N_SAMPLES)
     df = clean_frame(df)
-    model = ExplainerPFN(model_path=resolve_model_path(args.model_path), device=args.device)
+    model = ExplainerPFN(model_path=resolve_model_path(args.model_path), device=args.device,
+                         r2_threshold=None)
     explanations = get_all_explanations(model, df)
 
     all_nodes = list(dag.nodes)

@@ -13,13 +13,13 @@ writes, under ``notebooks/paper_results/csv/``:
     mean over datasets of every metric per (family, bucket, method) with a 95% bootstrap CI
     obtained by resampling datasets.
 ``expanded_paired.csv``
-    ``reference`` (EPFN, EPFN+gate) minus every other method, per (family, bucket, metric): mean
+    ``reference`` (EPFN, EPFN+passthrough) minus every other method, per (family, bucket, metric): mean
     difference, 95% CI (paired dataset bootstrap), win rate and a two-sided Wilcoxon p-value.
 
-``EPFN+gate`` is a separate variant, not the frozen model: if a linear regression of the base-model
-scores on the features (fitted on the rows EPFN sees, no labels or SHAP) reaches
-R^2 >= ``GATE_R2``, the closed-form SHAP of that regression, ``coef * (x - mean)``, replaces
-EPFN's output. The threshold 0.9 was fixed before looking at the results.
+``EPFN+passthrough`` is ``ExplainerPFN(r2_threshold=0.9)`` applied offline to the stored raw EPFN
+predictions: if a linear regression of the base-model scores on the features (fitted on the rows
+EPFN sees, no labels or SHAP) reaches R^2 >= ``PASSTHROUGH_R2``, the exact SHAP of that regression,
+``coef * (x - mean)``, replaces EPFN's output. The threshold was fixed before seeing the results.
 
 Datasets in ``EXCLUDED`` fail the pre-registered non-degeneracy criterion (base-model AUC >= 0.55)
 and are left out of every aggregate (``--include-excluded`` keeps them).
@@ -37,7 +37,6 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from scipy.stats import rankdata, wilcoxon
-from sklearn.linear_model import LinearRegression
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -54,6 +53,7 @@ from _common import (  # noqa: E402
 add_repo_to_path()
 
 from explainerpfn.datasets import ExpandedDatasets  # noqa: E402
+from explainerpfn.utils import fit_linear_passthrough  # noqa: E402
 
 FAMILIES = ["random_forest", "xgboost", "mlp", "logreg", "knn"]
 # Pre-registered criterion: base-model test AUC >= 0.55. Only this dataset fails it
@@ -63,9 +63,9 @@ BUCKETS = ["[3,7)", "[7,11)", "[11,15)"]
 METRICS = ["pearson", "spearman", "jaccard"]
 RANDOM_STATE = 42
 JACCARD_PERC = 1.0 / 3.0
-GATE_R2 = 0.9
-GATE = "EPFN+gate"
-REFERENCES = ["EPFN", GATE]
+PASSTHROUGH_R2 = 0.9
+PASSTHROUGH = "EPFN+passthrough"
+REFERENCES = ["EPFN", PASSTHROUGH]
 
 # Method label -> (file, key). Labels follow make_tables.py.
 METHODS: dict[str, tuple[str, str]] = {
@@ -156,14 +156,17 @@ def pair_metrics(family: str, dataset: str, meta: dict, shap: np.ndarray,
     return rows
 
 
-def linear_gate(X_train, X_test, scores, epfn_pred, threshold: float = GATE_R2):
-    """``(prediction, r2, gated)``: linear-fit SHAP when R^2 >= threshold, else ``epfn_pred``."""
+def apply_passthrough(X_train, X_test, scores, epfn_pred, threshold: float = PASSTHROUGH_R2):
+    """``(prediction, r2, passed_through)``: what ``ExplainerPFN(r2_threshold=...)`` returns.
+
+    Offline version used on the stored predictions: the linear fit uses the same rows EPFN is
+    fitted on (``X_train`` and ``X_test`` with their scores).
+    """
     X_fit = np.vstack([np.asarray(X_train, float), np.asarray(X_test, float)])
-    fit = LinearRegression().fit(X_fit, np.asarray(scores, float))
-    r2 = float(fit.score(X_fit, np.asarray(scores, float)))
-    if r2 < threshold:
+    coef, mean, r2 = fit_linear_passthrough(X_fit, scores)
+    if not r2 >= threshold:
         return np.asarray(epfn_pred, float), r2, False
-    return fit.coef_ * (np.asarray(X_test, float) - X_fit.mean(0)), r2, True
+    return coef * (np.asarray(X_test, float) - mean), r2, True
 
 
 def _load_pair(root: Path, family: str, slug: str):
@@ -185,13 +188,13 @@ def _load_pair(root: Path, family: str, slug: str):
 
 def _worker(root, family, slug, meta, n_boot):
     gt, preds, times = _load_pair(Path(root), family, slug)
-    gated, r2, used = linear_gate(
+    passed_through, r2, used = apply_passthrough(
         gt["X_train"], gt["X_test"],
         np.concatenate([gt["y_train_scores"], gt["y_test_scores"]]), preds["EPFN"])
-    preds[GATE] = gated
-    times[GATE] = times.get("EPFN", np.nan)  # the linear fit is negligible next to EPFN
+    preds[PASSTHROUGH] = passed_through
+    times[PASSTHROUGH] = times.get("EPFN", np.nan)  # the linear fit is negligible next to EPFN
     meta = {**meta, "n_test": int(gt["n_test"]), "test_auc": float(gt["test_auc"]),
-            "gate_r2": r2, "gate_used": used}
+            "passthrough_r2": r2, "passthrough_used": used}
     return pair_metrics(family, gt["dataset"], meta, gt["shap"], preds, times, n_boot)
 
 

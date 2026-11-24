@@ -1,5 +1,6 @@
 import logging
 import typing
+import warnings
 from typing import Any, List, Literal, Union
 from typing_extensions import TypeAlias, TypedDict
 from collections.abc import Sequence
@@ -51,6 +52,7 @@ from explainerpfn.utils import (
     multiplicative_correction,
     statistical_correction,
     fit_item_mapping,
+    fit_linear_passthrough,
 )
 
 
@@ -273,6 +275,7 @@ class ExplainerPFN:  # (TabPFNRegressor):
         strict_item_layout: bool = True,
         fresh_head: bool = False,
         correction_clamp: float | None = None,
+        r2_threshold: float | None = 0.9,
     ):
         self.n_estimators = n_estimators
         self.categorical_features_indices = categorical_features_indices
@@ -312,6 +315,13 @@ class ExplainerPFN:  # (TabPFNRegressor):
         self.correction_clamp = (
             None if correction_clamp is None else float(correction_clamp)
         )
+        # Linear passthrough: if a linear regression of the scores on the
+        # features reaches this in-sample R^2 on the background data, ``predict``
+        # returns the exact SHAP of that regression (``coef * (x - mean)``)
+        # instead of the model's output. ``None`` or ``1.0`` disables it.
+        if r2_threshold is not None and not 0.0 < float(r2_threshold) <= 1.0:
+            raise ValueError("r2_threshold must be in (0, 1] or None")
+        self.r2_threshold = None if r2_threshold is None else float(r2_threshold)
         if self.use_item_states and task_mode != "single-pass":
             raise ValueError(
                 "use_item_states requires task_mode='single-pass'"
@@ -628,6 +638,30 @@ class ExplainerPFN:  # (TabPFNRegressor):
         X = np.asarray(X, dtype=np.float64)
         return (X - self.linear_prior_mean_) * self.linear_prior_coef_
 
+    def _fit_passthrough(self, X, y):
+        """Fit the OLS used by the ``r2_threshold`` passthrough and decide whether it applies."""
+        self.passthrough_coef_ = self.passthrough_mean_ = self.passthrough_r2_ = None
+        self.passthrough_active_ = False
+        if self.r2_threshold is None or self.r2_threshold >= 1.0:
+            return
+        coef, mean, r2 = fit_linear_passthrough(X, y)
+        self.passthrough_coef_, self.passthrough_mean_, self.passthrough_r2_ = coef, mean, r2
+        self.passthrough_active_ = bool(np.isfinite(r2) and r2 >= self.r2_threshold)
+
+    def _predict_passthrough(self, X) -> np.ndarray:
+        """Exact SHAP of the linear fit for ``X``; warns because it replaces the model."""
+        warnings.warn(
+            f"The linear fit of the scores on the features has R^2 = "
+            f"{self.passthrough_r2_:.3f} >= r2_threshold = {self.r2_threshold}, so "
+            "ExplainerPFN returns the exact SHAP values of that linear fit instead of the "
+            "model's predictions. To disable this passthrough, set `r2_threshold` to 1.0 "
+            "or None.",
+            UserWarning,
+            stacklevel=3,
+        )
+        X = np.asarray(self._prepare_predict_input(X), dtype=np.float64)
+        return (X - self.passthrough_mean_) * self.passthrough_coef_
+
     @staticmethod
     def _linear_r2_cv(X, y, n_splits: int = 5, random_state: int = 0) -> float:
         """Cross-validated R^2 of the OLS surrogate (the prior's confidence)."""
@@ -882,6 +916,8 @@ class ExplainerPFN:  # (TabPFNRegressor):
             self.features_per_group = 1
             if getattr(self, "model_", None) is not None:
                 self.model_.features_per_group = 1
+
+        self._fit_passthrough(X, y)
 
         # Confidence scalar attached to the prior (CV R^2 of the OLS fit).
         self.linear_prior_r2_ = (
@@ -1252,6 +1288,11 @@ class ExplainerPFN:  # (TabPFNRegressor):
         mode: Literal["per-feature", "joint"] | None = None,
     ):
         check_is_fitted(self)
+
+        if getattr(self, "passthrough_active_", False) and output_type in (
+            "mean", "median", "mode"
+        ):
+            return self._predict_passthrough(X)
 
         if mode is None:
             # A loaded/constructed joint head makes joint the natural default;

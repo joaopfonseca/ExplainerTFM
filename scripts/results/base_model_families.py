@@ -258,6 +258,7 @@ def run_experiments_across_datasets(datasets, model_path, base_model,
             random_state=random_state,
             device=device,
             inference_precision=torch.float32,
+            r2_threshold=None,
         )
         xai.fit(np.concatenate([X_train, X_test], axis=0),
                 np.concatenate([y_train_scores, y_test_scores], axis=0))

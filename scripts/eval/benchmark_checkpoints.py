@@ -213,6 +213,7 @@ def main():
                         device=args.device,
                         inference_precision=inference_precision,
                         correction_clamp=args.correction_clamp,
+                        r2_threshold=None,  # raw model; the passthrough is applied afterwards
                     )
                     xai.fit(X_fit[:, perm], y_fit)
                     # A joint head embedded in the checkpoint is auto-loaded

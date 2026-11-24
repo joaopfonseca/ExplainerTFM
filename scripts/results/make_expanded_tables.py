@@ -9,8 +9,8 @@ Writes to ``notebooks/paper_results/tables/`` (or ``--tables-dir``):
     the same with the 95% dataset-bootstrap CI under each mean (appendix).
 ``expanded_<metric>_by_bucket.tex``
     EPFN vs the n = 10 surrogates per feature-count bucket and family.
-``expanded_paired_<metric>.tex``, ``expanded_paired_gate_<metric>.tex``
-    EPFN (resp. EPFN + gate) minus each n = 10 surrogate: mean difference, 95% CI, win rate,
+``expanded_paired_<metric>.tex``, ``expanded_paired_passthrough_<metric>.tex``
+    EPFN (resp. EPFN + passthrough) minus each n = 10 surrogate: mean difference, 95% CI, win rate,
     Wilcoxon p.
 ``expanded_per_dataset_<family>.tex``
     appendix: Pearson per dataset for EPFN and the n = 10 surrogates.
@@ -35,10 +35,10 @@ FAMILY_LABELS = {"random_forest": "RF", "xgboost": "XGB", "mlp": "MLP", "logreg"
                  "knn": "k-NN", "all": "All"}
 BUCKETS = ["[3,7)", "[7,11)", "[11,15)"]
 METRIC_LABELS = {"pearson": "Pearson", "spearman": "Spearman", "jaccard": "Jaccard"}
-MAIN_METHODS = ["EPFN", "EPFN+gate", "EPFN (raw)"] + [
+MAIN_METHODS = ["EPFN", "EPFN+passthrough", "EPFN (raw)"] + [
     f"{p}_n{n}" for p in ("MLP", "RFR", "TABPFN") for n in (2, 4, 6, 8, 10)]
 COMPARE = ["MLP_n10", "RFR_n10", "TABPFN_n10"]
-LABEL = {"EPFN": "EPFN", "EPFN+gate": "EPFN + gate", "EPFN (raw)": "EPFN (raw)", "MLP": "MLP", "RFR": "RF",
+LABEL = {"EPFN": "EPFN", "EPFN+passthrough": "EPFN + passthrough", "EPFN (raw)": "EPFN (raw)", "MLP": "MLP", "RFR": "RF",
          "TABPFN": "TabPFN"}
 COLUMNS = FAMILIES + ["all"]
 
@@ -111,7 +111,7 @@ def by_family_table(summary: pd.DataFrame, metric: str, with_ci: bool) -> str:
 def by_bucket_table(summary: pd.DataFrame, metric: str) -> str:
     sub = summary[summary.metric == metric]
     values = {(r.method, r.family, r.bucket): r for r in sub.itertuples()}
-    methods = ["EPFN", "EPFN+gate"] + COMPARE
+    methods = ["EPFN", "EPFN+passthrough"] + COMPARE
     body = []
     for bucket in BUCKETS:
         for method in methods:
@@ -130,12 +130,12 @@ def by_bucket_table(summary: pd.DataFrame, metric: str) -> str:
 
 
 def paired_table(paired: pd.DataFrame, metric: str, reference: str = "EPFN") -> str:
-    """``reference`` minus each baseline (the gated variant is also compared with plain EPFN)."""
+    """``reference`` minus each baseline (the passed_through variant is also compared with plain EPFN)."""
     sub = paired[(paired.metric == metric) & (paired.bucket == "all")]
     if "reference" in sub:
         sub = sub[sub.reference == reference]
     values = {(r.method, r.family): r for r in sub.itertuples()}
-    compare = (["EPFN"] if reference == "EPFN+gate" else []) + COMPARE
+    compare = (["EPFN"] if reference == "EPFN+passthrough" else []) + COMPARE
     body = []
     for method in compare:
         name, n = method_label(method)
@@ -155,7 +155,7 @@ def paired_table(paired: pd.DataFrame, metric: str, reference: str = "EPFN") -> 
 
 def per_dataset_table(per_dataset: pd.DataFrame, family: str, metric: str = "pearson") -> str:
     sub = per_dataset[per_dataset.family == family]
-    methods = ["EPFN", "EPFN+gate"] + COMPARE
+    methods = ["EPFN", "EPFN+passthrough"] + COMPARE
     wide = sub.pivot(index="dataset", columns="method", values=metric)[methods]
     meta = sub.drop_duplicates("dataset").set_index("dataset")
     body = []
@@ -165,7 +165,7 @@ def per_dataset_table(per_dataset: pd.DataFrame, family: str, metric: str = "pea
         name = dataset.title().replace("_", " ")
         body.append([name, str(int(meta.loc[dataset, "d"])), str(int(meta.loc[dataset, "n"]))]
                     + [mark(_mean(v), r) for v, r in zip(values, rk)])
-    header = ["Dataset", "$d$", "$n$", "EPFN", "EPFN+gate", "MLP-10", "RF-10", "TabPFN-10"]
+    header = ["Dataset", "$d$", "$n$", "EPFN", "EPFN+passthrough", "MLP-10", "RF-10", "TabPFN-10"]
     return latex_table(header, body)
 
 
@@ -192,7 +192,7 @@ def main(argv=None) -> int:
         write(f"expanded_{metric}_by_family_with_ci.tex", by_family_table(summary, metric, True))
         write(f"expanded_{metric}_by_bucket.tex", by_bucket_table(summary, metric))
         write(f"expanded_paired_{metric}.tex", paired_table(paired, metric))
-        write(f"expanded_paired_gate_{metric}.tex", paired_table(paired, metric, "EPFN+gate"))
+        write(f"expanded_paired_passthrough_{metric}.tex", paired_table(paired, metric, "EPFN+passthrough"))
     for family in FAMILIES:
         write(f"expanded_per_dataset_{family}.tex", per_dataset_table(per_dataset, family))
     print(f"wrote {len(written)} tables to {out}")

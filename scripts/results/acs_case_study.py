@@ -87,6 +87,7 @@ def compute_explainerpfn(X_train, X_test, y_train_scores, y_test_scores):
         model_path=resolve_model_path(),
         random_state=RANDOM_STATE,
         inference_precision=torch.float32,
+        r2_threshold=None,
     )
     xai.fit(pd.concat([X_train, X_test], axis=0).values, np.concatenate([y_train_scores, y_test_scores], axis=0))
     exp_values = xai.predict(X_test.values, y_test_scores)

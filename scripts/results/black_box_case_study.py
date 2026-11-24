@@ -178,7 +178,8 @@ def main():
 
     # ---- ExplainerPFN (frozen, zero-shot) ----
     print("\nRunning ExplainerPFN (zero-shot on (X, y_hat))...")
-    xai = ExplainerPFN(model_path=model_path, random_state=RANDOM_STATE, device=DEVICE)
+    xai = ExplainerPFN(model_path=model_path, random_state=RANDOM_STATE, device=DEVICE,
+                         r2_threshold=None)
     xai.fit(np.concatenate([X_train, X_test], axis=0),
             np.concatenate([y_train_scores, y_test_scores], axis=0))
     epfn_raw = xai.predict(X_test, y_test_scores)
@@ -249,7 +250,8 @@ def main():
         X_bg = X_train[bg_idx]
         y_bg = y_train_scores[bg_idx]
         for seed in [42, 123, 777]:
-            xai_s = ExplainerPFN(model_path=model_path, random_state=seed, device=DEVICE)
+            xai_s = ExplainerPFN(model_path=model_path, random_state=seed, device=DEVICE,
+                         r2_threshold=None)
             xai_s.fit(np.concatenate([X_bg, X_test]),
                       np.concatenate([y_bg, y_test_scores]))
             ep_s = xai_s.predict(X_test, y_test_scores)

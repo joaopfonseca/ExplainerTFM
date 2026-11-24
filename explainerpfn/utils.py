@@ -337,6 +337,21 @@ def statistical_correction(
     return explanations_corrected
 
 
+def fit_linear_passthrough(X, y) -> tuple[np.ndarray, np.ndarray, float]:
+    """OLS of the scores on the features: ``(coef, feature_mean, r2)``.
+
+    ``coef * (x - feature_mean)`` is the exact SHAP of the linear fit. ``r2`` is the in-sample
+    coefficient of determination (``nan`` for constant scores).
+    """
+    X = np.asarray(X, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64).reshape(-1)
+    design = np.column_stack([X, np.ones(len(X))])
+    coef, *_ = np.linalg.lstsq(design, y, rcond=None)
+    sst = float(((y - y.mean()) ** 2).sum())
+    r2 = float("nan") if sst <= 0 else 1.0 - float(((y - design @ coef) ** 2).sum()) / sst
+    return coef[:-1], X.mean(axis=0), r2
+
+
 def _column_match_score(a: np.ndarray, b: np.ndarray) -> float:
     """Similarity of two columns under monotone recoding, in [0, 1]."""
     if a.std() < 1e-12 or b.std() < 1e-12:
