@@ -92,6 +92,8 @@ def test_summary_and_paired_comparison():
     expected = df[(df.family == "logreg") & (df.method == "EPFN")].pearson.mean()
     assert abs(row["mean"] - expected) < 1e-12 and row.lo <= row["mean"] <= row.hi
     assert row.n_datasets == 12
+    vals = df[(df.family == "logreg") & (df.method == "EPFN")].pearson
+    assert abs(row["sem"] - vals.std(ddof=1) / np.sqrt(12)) < 1e-12
     assert {"all", "logreg", "knn"} == set(summary.family)
     paired = em.paired_comparison(df, n_boot=300)
     p = paired[(paired.family == "all") & (paired.bucket == "all")

@@ -221,8 +221,15 @@ def dataset_bootstrap(values: np.ndarray, n_boot: int = 10000, seed: int = RANDO
     return float(np.nanmean(values)), lo, hi
 
 
+def standard_error(values: np.ndarray) -> float:
+    """Standard error of the mean across datasets (sample std / sqrt(n)), ignoring NaNs."""
+    values = np.asarray(values, float)
+    values = values[np.isfinite(values)]
+    return float(np.std(values, ddof=1) / np.sqrt(len(values))) if len(values) > 1 else np.nan
+
+
 def summarize(per_dataset: pd.DataFrame, n_boot: int = 10000) -> pd.DataFrame:
-    """Dataset-level means and CIs per (family, bucket, method, metric).
+    """Dataset-level means, CIs and standard errors per (family, bucket, method, metric).
 
     ``family == "all"`` averages the families of a dataset first (all five must be present).
     """
@@ -237,10 +244,11 @@ def summarize(per_dataset: pd.DataFrame, n_boot: int = 10000) -> pd.DataFrame:
         idx = np.random.default_rng(RANDOM_STATE).integers(0, n, size=(n_boot, n))
         for metric in METRICS:
             for method in wide[metric].columns:
-                mean, lo, hi = dataset_bootstrap(wide[metric][method].to_numpy(), idx=idx)
+                values = wide[metric][method].to_numpy()
+                mean, lo, hi = dataset_bootstrap(values, idx=idx)
                 rows.append({"family": family, "bucket": bucket, "method": method,
                              "metric": metric, "mean": mean, "lo": lo, "hi": hi,
-                             "n_datasets": n})
+                             "sem": standard_error(values), "n_datasets": n})
     return pd.DataFrame(rows)
 
 
