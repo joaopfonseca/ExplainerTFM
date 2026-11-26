@@ -1,4 +1,4 @@
-"""Offline tests for Stage A of the expanded benchmark (scripts/results/compute_ground_truth.py)."""
+"""Offline tests for the ground-truth computation of the expanded benchmark (scripts/results/compute_ground_truth.py)."""
 import importlib.util
 import pickle
 import sys

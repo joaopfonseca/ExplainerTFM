@@ -1,8 +1,8 @@
 #!/bin/bash
-# Stage B2 of the expanded benchmark: few-shot surrogates (TabPFN, MLP, RFR trained on
+# Expanded benchmark: few-shot surrogates (TabPFN, MLP, RFR trained on
 # n = 2, 4, 6, 8, 10 exact-SHAP rows) against the stored exact-SHAP ground truth, under the
 # paper's 'original' protocol (rows drawn from X_train, labels = true y, random_state=42).
-# One array task per dataset; each task loops over the five families. Needs the Stage A
+# One array task per dataset; each task loops over the five families. Needs the ground-truth
 # artifacts. Safe to resubmit the whole array (--resume).
 #   sbatch scripts/slurm/evaluate_surrogates.SLURM
 #   Smoke test without touching the real outputs: PRED=~/smoke/pred LOGS=~/smoke/logs sbatch --array=0 ...

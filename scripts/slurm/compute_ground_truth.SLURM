@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stage A of the expanded benchmark: base models + SHAP ground truth for every dataset.
+# Expanded benchmark: base models + SHAP ground truth for every dataset.
 # One array task per dataset (the frozen registry has 46; N is read from it). Each task runs the five base-model
 # families in parallel, one process per family, so every experiment uses the same setup.
 # Finished pairs are skipped (--resume), so resubmitting the whole array after a failure or

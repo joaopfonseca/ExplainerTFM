@@ -1,7 +1,7 @@
 """Metrics and confidence intervals of the expanded benchmark (Phase 2).
 
-Reads the Stage A ground truth (``pickles/ground_truth/<family>/<dataset>.pkl``) and the
-Stage B predictions (``pickles/predictions/<family>/{epfn,surrogates}/<dataset>.pkl``) and
+Reads the ground truth (``pickles/ground_truth/<family>/<dataset>.pkl``) and the
+predictions (``pickles/predictions/<family>/{epfn,surrogates}/<dataset>.pkl``) and
 writes, under ``notebooks/paper_results/csv/``:
 
 ``expanded_per_dataset.csv``

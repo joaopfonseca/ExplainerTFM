@@ -1,4 +1,4 @@
-"""Stage A of the expanded benchmark: base models and SHAP ground truth.
+"""Base models and exact-SHAP ground truth of the expanded benchmark.
 
 For every (dataset, base-model family) pair of the frozen registry
 (``explainerpfn.datasets.ExpandedDatasets``) this script

@@ -3,7 +3,7 @@
 Columns: observations ``n``, features ``d``, original number of classes, majority/minority counts
 of the binary task actually explained (multiclass targets are binarised majority-vs-rest) and the
 imbalance ratio, plus the number of test rows (70/30 split, test capped at 2,000). Class counts
-come from the Stage A artifacts, so they match the data the base models were trained on.
+come from the ground-truth artifacts, so they match the data the base models were trained on.
 A dagger marks the dataset excluded from the analysis (base-model AUC below 0.55) and an asterisk
 the datasets with median-imputed missing values.
 

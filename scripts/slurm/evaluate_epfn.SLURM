@@ -1,8 +1,8 @@
 #!/bin/bash
-# Stage B1 of the expanded benchmark: ExplainerPFN (final checkpoint) against the stored
+# Expanded benchmark: ExplainerPFN (final checkpoint) against the stored
 # exact-SHAP ground truth, for every dataset and the five base-model families.
 # One array task per dataset; each task loops over the families, so the model loads once
-# per family from a warm cache. Needs the Stage A artifacts (compute_ground_truth.SLURM);
+# per family from a warm cache. Needs the ground-truth artifacts (compute_ground_truth.SLURM);
 # datasets whose artifact is missing are skipped, and a later resubmission (--resume) fills
 # them in. Safe to resubmit the whole array.
 #   sbatch scripts/slurm/evaluate_epfn.SLURM
