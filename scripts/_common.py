@@ -101,6 +101,23 @@ def resolve_model_path(cli_value: str | os.PathLike | None = None) -> str:
     )
 
 
+_NAME_OVERRIDES = {
+    "htru2": "HTRU2", "hcvdata": "HCV data", "eegeyestate": "EEG eye state",
+    "pbcseq": "PBCseq", "collegesaaup": "Colleges AAUP", "breastw": "Breast-W",
+    "ilpdindianliverpatientdataset": "ILPD (Indian Liver Patient)",
+    "isthisagoodcustomer": "Is this a good customer", "magicgammatelescope": "MAGIC Gamma Telescope",
+}
+
+
+def pretty_name(name: str) -> str:
+    """Display name of a dataset for the paper tables (registry names are of mixed style)."""
+    slug = "".join(c for c in name.lower() if c.isalnum())
+    if slug in _NAME_OVERRIDES:
+        return _NAME_OVERRIDES[slug]
+    text = name.replace("_", " ").replace("-", " ").strip()
+    return text.title() if text.isupper() else text[:1].upper() + text[1:]
+
+
 def safe_corr(a, b) -> float:
     """Pearson correlation, ``nan`` when either input is constant."""
     a, b = np.asarray(a, float).ravel(), np.asarray(b, float).ravel()

@@ -116,6 +116,7 @@ These produce the tables and figures of the paper under
 | `ground_truth_status.py` | expanded benchmark, stage A | progress of the ground-truth run: finished pairs per family, errors, slowest pairs |
 | `expanded_metrics.py` | expanded benchmark, phase 2 | Pearson / Spearman / Jaccard per (family, dataset, method) with row-bootstrap CIs, dataset-level means with CIs and paired EPFN-vs-baseline comparisons, with `EPFN` = `ExplainerPFN(r2_threshold=0.9)` (applied offline to the stored predictions until the cluster passthrough run is wired in) and `EPFN (no passthrough)` / `EPFN (raw)` as ablations; Thoracic Surgery excluded (`EXCLUDED`) -> `csv/expanded_{per_dataset,summary,paired}.csv` |
 | `make_expanded_tables.py` | expanded benchmark, phase 2 | LaTeX tables (`expanded_main*.tex` families x feature buckets x baselines, by family, paired, per dataset) from those CSVs -> `tables/expanded_*.tex` |
+| `make_datasets_table.py` | expanded benchmark, phase 2 | `tables/datasets_summary.tex`: the 46 registry datasets by feature bucket (n, d, classes, majority/minority counts, imbalance ratio, test rows); marks the excluded and the median-imputed datasets. Replaces the legacy 11-dataset table written by notebook 8 |
 | `base_model_families.py` | `notebooks/11-*.ipynb` (removed) | results pickles/tables/figures for the additional base-model families |
 | `black_box_case_study.py` | - | third-party black-box case study figure set |
 | `efficiency_residuals.py` | - | Shapley efficiency residuals on the cached synthetic ablations |

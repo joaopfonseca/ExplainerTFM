@@ -30,7 +30,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from _common import CSV_DIR, TABLES_DIR  # noqa: E402
+from _common import CSV_DIR, TABLES_DIR, pretty_name  # noqa: E402
 
 FAMILIES = ["random_forest", "xgboost", "mlp", "logreg", "knn"]
 FAMILY_LABELS = {"random_forest": "RF", "xgboost": "XGB", "mlp": "MLP", "logreg": "LR",
@@ -189,10 +189,14 @@ def per_dataset_table(per_dataset: pd.DataFrame, family: str, metric: str = "pea
     body = []
     for dataset in sorted(wide.index):
         values = [wide.loc[dataset, m] for m in methods]
-        rk = ranks(values)
-        name = dataset.title().replace("_", " ")
+        # the ablation column is shown but not ranked (it would tie with EPFN on most pairs)
+        ranked = ranks([v for m, v in zip(methods, values) if m != "EPFN (no passthrough)"])
+        rk = iter(ranked)
+        cells = [_mean(v) if m == "EPFN (no passthrough)" else mark(_mean(v), next(rk))
+                 for m, v in zip(methods, values)]
+        name = pretty_name(dataset)
         body.append([name, str(int(meta.loc[dataset, "d"])), str(int(meta.loc[dataset, "n"]))]
-                    + [mark(_mean(v), r) for v, r in zip(values, rk)])
+                    + cells)
     header = ["Dataset", "$d$", "$n$", "EPFN", "no pass.", "MLP-10", "RF-10", "TabPFN-10"]
     return latex_table(header, body, long=True)
 
