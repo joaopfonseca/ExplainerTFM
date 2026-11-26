@@ -13,11 +13,12 @@ writes, under ``notebooks/paper_results/csv/``:
     mean over datasets of every metric per (family, bucket, method) with a 95% bootstrap CI
     obtained by resampling datasets.
 ``expanded_paired.csv``
-    ``reference`` (EPFN, EPFN+passthrough) minus every other method, per (family, bucket, metric): mean
+    ``reference`` (EPFN) minus every other method, per (family, bucket, metric): mean
     difference, 95% CI (paired dataset bootstrap), win rate and a two-sided Wilcoxon p-value.
 
-``EPFN+passthrough`` is ``ExplainerPFN(r2_threshold=0.9)`` applied offline to the stored raw EPFN
-predictions: if a linear regression of the base-model scores on the features (fitted on the rows
+``EPFN`` is ``ExplainerPFN(r2_threshold=0.9)``, the main method; ``EPFN (no passthrough)`` is the
+same model with ``r2_threshold=None`` and ``EPFN (raw)`` its uncorrected output. Here the passthrough
+is applied offline to the stored EPFN (no passthrough) predictions: if a linear regression of the base-model scores on the features (fitted on the rows
 EPFN sees, no labels or SHAP) reaches R^2 >= ``PASSTHROUGH_R2``, the exact SHAP of that regression,
 ``coef * (x - mean)``, replaces EPFN's output. The threshold was fixed before seeing the results.
 
@@ -64,12 +65,13 @@ METRICS = ["pearson", "spearman", "jaccard"]
 RANDOM_STATE = 42
 JACCARD_PERC = 1.0 / 3.0
 PASSTHROUGH_R2 = 0.9
-PASSTHROUGH = "EPFN+passthrough"
-REFERENCES = ["EPFN", PASSTHROUGH]
+PASSTHROUGH = "EPFN"
+NO_PASSTHROUGH = "EPFN (no passthrough)"
+REFERENCES = [PASSTHROUGH]
 
 # Method label -> (file, key). Labels follow make_tables.py.
 METHODS: dict[str, tuple[str, str]] = {
-    "EPFN": ("epfn", "explainerpfn_statistical+additive"),
+    NO_PASSTHROUGH: ("epfn", "explainerpfn_statistical+additive"),
     "EPFN (raw)": ("epfn", "explainerpfn"),
 }
 for _p in ("mlp", "rfr", "tabpfn"):
@@ -190,9 +192,9 @@ def _worker(root, family, slug, meta, n_boot):
     gt, preds, times = _load_pair(Path(root), family, slug)
     passed_through, r2, used = apply_passthrough(
         gt["X_train"], gt["X_test"],
-        np.concatenate([gt["y_train_scores"], gt["y_test_scores"]]), preds["EPFN"])
+        np.concatenate([gt["y_train_scores"], gt["y_test_scores"]]), preds[NO_PASSTHROUGH])
     preds[PASSTHROUGH] = passed_through
-    times[PASSTHROUGH] = times.get("EPFN", np.nan)  # the linear fit is negligible next to EPFN
+    times[PASSTHROUGH] = times.get(NO_PASSTHROUGH, np.nan)  # the linear fit is negligible next to EPFN
     meta = {**meta, "n_test": int(gt["n_test"]), "test_auc": float(gt["test_auc"]),
             "passthrough_r2": r2, "passthrough_used": used}
     return pair_metrics(family, gt["dataset"], meta, gt["shap"], preds, times, n_boot)
