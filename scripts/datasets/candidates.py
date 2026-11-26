@@ -1,4 +1,4 @@
-"""Pre-registered Phase 0 candidate manifest (UCI survey + legacy additions)."""
+"""Pre-registered candidate manifest (UCI survey + legacy additions)."""
 
 # (uci_id, name, bucket_group) from the surveyed no-missing UCI datasets.
 # UCI n/d/class counts are filled in by the OpenML verification step.

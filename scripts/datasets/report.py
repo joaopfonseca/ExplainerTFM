@@ -61,7 +61,7 @@ def summary_tex(inc: pd.DataFrame) -> str:
 def mapping_report(reg: pd.DataFrame) -> str:
     inc = reg[reg.status == "included"]
     skip = reg[reg.status == "skipped"]
-    out = ["# Phase 0 dataset registry report\n",
+    out = ["# Dataset registry report\n",
            f"Included: **{len(inc)}**  |  skipped/recorded: {len(skip)}\n",
            "## Bucket counts (target 16 / 17 / 17)\n",
            "| bucket | included | target |", "|---|---|---|"]

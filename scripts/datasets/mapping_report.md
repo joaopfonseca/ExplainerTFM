@@ -1,4 +1,4 @@
-# Phase 0 dataset registry report
+# Dataset registry report
 
 Included: **46**  |  skipped/recorded: 30
 

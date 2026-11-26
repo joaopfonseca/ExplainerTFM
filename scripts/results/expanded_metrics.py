@@ -1,4 +1,4 @@
-"""Metrics and confidence intervals of the expanded benchmark (Phase 2).
+"""Metrics and confidence intervals of the expanded benchmark.
 
 Reads the ground truth (``pickles/ground_truth/<family>/<dataset>.pkl``) and the
 predictions (``pickles/predictions/<family>/{epfn,surrogates}/<dataset>.pkl``) and

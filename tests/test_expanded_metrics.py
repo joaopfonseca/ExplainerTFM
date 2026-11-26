@@ -1,4 +1,4 @@
-"""Tests of the Phase 2 metric and bootstrap code (scripts/results/expanded_metrics.py)."""
+"""Tests of the metric and bootstrap code (scripts/results/expanded_metrics.py)."""
 import importlib.util
 import sys
 from pathlib import Path
