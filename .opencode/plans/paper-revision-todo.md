@@ -12,7 +12,10 @@ Legend: [ ] open, [x] done. "Repo" items are things Claude can do here; "Paper" 
 - [ ] `EPFN+raw passthrough` variant: add as an appendix row? (numbers computed, not in any table)
 
 ## 0b. Rename the method (decided 2026-11-26: AFTER the cluster passthrough job finishes)
-New name not yet given by João (the abstract's inline comment floats "ExplainerTFM"; not confirmed).
+New name (confirmed by João 2026-11-26): **ExplainerTFM**, acronym **ETFM**. Mapping:
+`ExplainerPFN` -> `ExplainerTFM`, `explainerpfn` -> `explainertfm`, `EPFN` -> `ETFM`, `epfn` -> `etfm`
+(`ExplainerPFNPlotter` -> `ExplainerTFMPlotter`). Do not touch "TabPFN" or "PFN" when it refers to
+TabPFN / prior-fitted networks in general.
 Do not rsync any rename to the cluster while job 535653 has pending tasks: tasks read the code when
 they start, and a renamed package would break `from explainerpfn.datasets import ...`.
 Scope, once the name is fixed (everything, including the method name inside results files):
