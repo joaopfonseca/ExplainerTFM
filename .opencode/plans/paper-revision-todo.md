@@ -11,6 +11,25 @@ Legend: [ ] open, [x] done. "Repo" items are things Claude can do here; "Paper" 
 - [ ] Wording of the headline claim (see "Facts for the text").
 - [ ] `EPFN+raw passthrough` variant: add as an appendix row? (numbers computed, not in any table)
 
+## 0b. Rename the method (decided 2026-11-26: AFTER the cluster passthrough job finishes)
+New name not yet given by João (the abstract's inline comment floats "ExplainerTFM"; not confirmed).
+Do not rsync any rename to the cluster while job 535653 has pending tasks: tasks read the code when
+they start, and a renamed package would break `from explainerpfn.datasets import ...`.
+Scope, once the name is fixed (everything, including the method name inside results files):
+- [ ] Python package `explainerpfn/` and every import (tests, scripts, notebooks, SLURM scripts), class
+      `ExplainerPFN`, `ExplainerPFNPlotter`, CLI/doc strings, README, plan files.
+- [ ] Checkpoint: verify `final_model.ckp` loads after the package rename (may hold pickled
+      `explainerpfn.*` class paths; not verified). Keep a short import alias if it does.
+- [ ] Results files: pickle keys (`explainerpfn`, `explainerpfn_statistical+additive`,
+      `explainerpfn_additive`, `explainerpfn_time`), the `epfn/` folders, the `EPFN` method labels in
+      `expanded_*.csv` and tables, `bootstrap_cis_all_methods.csv` and the other legacy CSVs.
+      Rewrite existing pickles/CSVs with a script (225 of 230 prediction pickles are already written),
+      mirror on the cluster, and update the `--save-predictions` layout in the SLURM scripts.
+- [ ] Table/figure labels ("EPFN"), then the paper (João), `models=epfn=...` CLI labels.
+- [ ] Rename the GitHub repo / cluster directory last (SLURM scripts `cd` into `~/ExplainerPFN`).
+Rough size today (outside pickles and notebooks): ExplainerPFN 189, explainerpfn 273, EPFN 147,
+epfn 112 occurrences; notebooks and ipynb outputs not counted.
+
 ## 1. Checkpoint audit (do first, it sets the rerun list)
 Existing artifacts are dated 2026-11-02/03; the final weights (`checkpoints/final_model.ckp`, v5) were
 settled later. Not verified which checkpoint produced them.
