@@ -105,3 +105,6 @@ logs/
 .venv/
 venv/
 
+
+# local planning notes
+.opencode/
