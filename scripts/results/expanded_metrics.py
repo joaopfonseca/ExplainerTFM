@@ -188,15 +188,35 @@ def _load_pair(root: Path, family: str, slug: str):
     return gt, preds, times
 
 
+def load_cluster_epfn(root: Path, family: str, slug: str):
+    """Main EPFN prediction from the ``predictions_passthrough`` run, or None if it is missing.
+
+    That run scores ``ExplainerPFN(r2_threshold=0.9)``: the corrected output, or the exact linear
+    SHAP where the passthrough fired. Returns ``(prediction, r2, passthrough_active)``.
+    """
+    path = root / "predictions_passthrough" / family / "epfn" / f"{slug}.pkl"
+    if not path.exists():
+        return None
+    with open(path, "rb") as f:
+        rec = pickle.load(f)
+    return (rec["explainerpfn_statistical+additive"], float(rec["passthrough_r2"]),
+            bool(rec["passthrough_active"]))
+
+
 def _worker(root, family, slug, meta, n_boot):
     gt, preds, times = _load_pair(Path(root), family, slug)
-    passed_through, r2, used = apply_passthrough(
-        gt["X_train"], gt["X_test"],
-        np.concatenate([gt["y_train_scores"], gt["y_test_scores"]]), preds[NO_PASSTHROUGH])
-    preds[PASSTHROUGH] = passed_through
+    cluster = load_cluster_epfn(Path(root), family, slug)
+    if cluster is not None:
+        preds[PASSTHROUGH], r2, used = cluster
+        source = "cluster"
+    else:  # offline fallback: same rule applied to the stored corrected predictions
+        preds[PASSTHROUGH], r2, used = apply_passthrough(
+            gt["X_train"], gt["X_test"],
+            np.concatenate([gt["y_train_scores"], gt["y_test_scores"]]), preds[NO_PASSTHROUGH])
+        source = "offline"
     times[PASSTHROUGH] = times.get(NO_PASSTHROUGH, np.nan)  # the linear fit is negligible next to EPFN
     meta = {**meta, "n_test": int(gt["n_test"]), "test_auc": float(gt["test_auc"]),
-            "passthrough_r2": r2, "passthrough_used": used}
+            "passthrough_r2": r2, "passthrough_used": used, "passthrough_source": source}
     return pair_metrics(family, gt["dataset"], meta, gt["shap"], preds, times, n_boot)
 
 

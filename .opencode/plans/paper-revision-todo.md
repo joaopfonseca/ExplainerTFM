@@ -48,9 +48,9 @@ settled later. Not verified which checkpoint produced them.
 - [ ] Synthetic-to-real gap: confirm unaffected by the final model.
 - [ ] `base_model_families_*` figures/tables: superseded by the 5-family benchmark; decide what to keep.
       Deep MLP and Naive Bayes exist only for the 11 original datasets; SVM was replaced by k-NN (k=15).
-- [ ] Cluster: passthrough job 535653 (35/46 tasks done, 11 pending for a GPU on corsa). When done:
-      rsync `predictions_passthrough/` back, point `expanded_metrics.py` at it for the `EPFN` row,
-      regenerate CSVs and tables (offline numbers already match to 2e-5).
+- [x] Cluster: passthrough job 535653 finished (46/46). `predictions_passthrough/` rsynced back,
+      `expanded_metrics.py` now reads the `EPFN` row from it (225 pairs, 30 passthrough, flags agree
+      with the offline fit; Pearson differs from the offline numbers by at most 2.1e-5).
 
 ## 3. New figures / analyses
 - [ ] Main figure: Pearson vs feature count (bucket or continuous d) for EPFN, TabPFN-10, RF-10, MLP-10.

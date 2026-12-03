@@ -117,3 +117,16 @@ def test_apply_passthrough_passes_through_linear_shap_only_when_fit_is_good():
     pred, r2, used = em.apply_passthrough(X[:90], X[90:], rng.normal(size=120), epfn)
     assert not used and r2 < 0.9
     np.testing.assert_array_equal(pred, epfn)
+
+
+def test_load_cluster_epfn_reads_the_passthrough_run(tmp_path):
+    import pickle
+    folder = tmp_path / "predictions_passthrough" / "logreg" / "epfn"
+    folder.mkdir(parents=True)
+    pred = np.arange(6.0).reshape(3, 2)
+    with open(folder / "toy.pkl", "wb") as f:
+        pickle.dump({"explainerpfn_statistical+additive": pred, "passthrough_r2": 0.95,
+                     "passthrough_active": True}, f)
+    out, r2, active = em.load_cluster_epfn(tmp_path, "logreg", "toy")
+    assert np.array_equal(out, pred) and r2 == 0.95 and active is True
+    assert em.load_cluster_epfn(tmp_path, "logreg", "missing") is None
