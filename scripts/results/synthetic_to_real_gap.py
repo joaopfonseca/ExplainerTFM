@@ -75,8 +75,8 @@ def compute_dataset_stats(X):
 
 def sample_synthetic_datasets(n_datasets, n_observations, random_state):
     """Sample synthetic datasets and compute their statistics."""
-    from explainerpfn.train import DAGGenerator
-    from explainerpfn.train.synthetic_data import _DEFAULT_KWARGS
+    from explainertfm.train import DAGGenerator
+    from explainertfm.train.synthetic_data import _DEFAULT_KWARGS
 
     # Sample from the same generator configuration used for training, but skip
     # the (expensive) exact-Shapley labels: only the feature matrix is needed.

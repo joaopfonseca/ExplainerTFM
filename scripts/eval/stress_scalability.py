@@ -1,7 +1,7 @@
 """Scalability stress tests.
 
 Generates synthetic datasets with 2 to 20 features, runs zero-shot
-ExplainerPFN, and correlates its attributions with SHAP values. The upper bound
+ExplainerTFM, and correlates its attributions with SHAP values. The upper bound
 comes from the attribution head's ``max_features``.
 """
 import sys
@@ -55,7 +55,7 @@ N_REPLICATES = 10  # Increased replicates for reliable error bars
 
 def generate_synthetic_dataset(n_features, n_observations, random_state):
     """Generate a synthetic dataset with exactly ``n_features`` columns."""
-    from explainerpfn.train import DAGGenerator
+    from explainertfm.train import DAGGenerator
 
     low_nodes = max(2, n_features // 2)
     generator = DAGGenerator(
@@ -108,11 +108,11 @@ def generate_synthetic_dataset(n_features, n_observations, random_state):
     }
 
 
-def run_explainerpfn(X_train, X_test, y_train_scores, y_test_scores, model_path):
-    """Run ExplainerPFN zero-shot inference."""
-    from explainerpfn.base import ExplainerPFN
+def run_explainertfm(X_train, X_test, y_train_scores, y_test_scores, model_path):
+    """Run ExplainerTFM zero-shot inference."""
+    from explainertfm.base import ExplainerTFM
 
-    xai = ExplainerPFN(model_path=model_path, random_state=RANDOM_STATE)
+    xai = ExplainerTFM(model_path=model_path, random_state=RANDOM_STATE)
     xai.fit(X_train, y_train_scores)
     exp_values = xai.predict(X_test, y_test_scores)
     exp_values = xai.apply_correction(
@@ -140,17 +140,17 @@ def main():
                     random_state=random_state,
                 )
 
-                epfn_values = run_explainerpfn(
+                etfm_values = run_explainertfm(
                     data["X_train"], data["X_test"],
                     data["y_train_scores"], data["y_test_scores"],
                     MODEL_PATH,
                 )
 
                 shap_flat = data["shap"].flatten()
-                epfn_flat = epfn_values.flatten()
+                etfm_flat = etfm_values.flatten()
 
-                pearson_r, _ = pearsonr(shap_flat, epfn_flat)
-                spearman_r, _ = spearmanr(shap_flat, epfn_flat)
+                pearson_r, _ = pearsonr(shap_flat, etfm_flat)
+                spearman_r, _ = spearmanr(shap_flat, etfm_flat)
 
                 records.append({
                     "n_features": n_features,

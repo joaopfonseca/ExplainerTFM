@@ -3,7 +3,7 @@
 Covers the wrapper (:class:`SyntheticDataGenerator`) around the copied
 DiffusionExplainerPFN generator and the online
 :class:`TrainingBatchIterator`. The generator's own invariants are verified in
-DiffusionExplainerPFN; here we focus on the ExplainerPFN contract: d in
+DiffusionExplainerPFN; here we focus on the ExplainerTFM contract: d in
 [3, 15] inclusive, exact-label tiers only, roots-only X, correct ``ind_``
 labelling, and the batch dict consumed by notebook 6.
 """
@@ -11,7 +11,7 @@ labelling, and the batch dict consumed by notebook 6.
 import numpy as np
 import pytest
 
-from explainerpfn.train.synthetic_data import (
+from explainertfm.train.synthetic_data import (
     SyntheticDataGenerator,
     TrainingBatchIterator,
 )
@@ -210,7 +210,7 @@ def test_monte_carlo_method_rejected():
 
 
 def test_do_shapley_constructor_rejects_monte_carlo():
-    from explainerpfn.train.do_shapley import DoShapley
+    from explainertfm.train.do_shapley import DoShapley
 
     with pytest.raises(ValueError, match="monte_carlo"):
         DoShapley(

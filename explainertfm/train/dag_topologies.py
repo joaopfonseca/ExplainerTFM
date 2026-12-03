@@ -1,10 +1,10 @@
-"""Topology-diverse DAG generators for ExplainerPFN.
+"""Topology-diverse DAG generators for ExplainerTFM.
 
 Adapted from DiffusionExplainerPFN @ commit d5f8258 (branch
 ``refactor/subpackage-restructure``), module
 ``diffusionexplainerpfn/data/dag_topologies.py``. Unmodified except for
 import flattening/renaming. Used with permission of the author (same
-project). See ``explainerpfn/train/do_shapley.py`` for the exact-label
+project). See ``explainertfm/train/do_shapley.py`` for the exact-label
 scope of this copy (d <= 15, permutation-MC tier removed).
 
 Implements four graph generation methods adapted from pcalg::randDAG (R):

@@ -16,14 +16,14 @@ import torch
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
-from explainerpfn.model.encoders import (
+from explainertfm.model.encoders import (
     LinearInputEncoderStep,
     SequentialEncoder,
 )
 from tabpfn.model.layer import PerFeatureEncoderLayer
 
 if TYPE_CHECKING:
-    from explainerpfn.model.config import ModelConfig
+    from explainertfm.model.config import ModelConfig
 
 
 @contextmanager

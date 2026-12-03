@@ -1,6 +1,6 @@
 """Fair checkpoint benchmark across datasets, under the current protocol.
 
-Evaluates one or more ExplainerPFN checkpoints against the SHAP references
+Evaluates one or more ExplainerTFM checkpoints against the SHAP references
 stored in an experiment results pickle (e.g. results_across_datasets_mlp.pkl),
 using exactly the metrics from notebooks/8-analysis-across-datasets.ipynb:
 
@@ -42,7 +42,7 @@ from _common import (  # noqa: E402
 
 add_repo_to_path()
 
-from explainerpfn.base import ExplainerPFN  # noqa: E402
+from explainertfm.base import ExplainerTFM  # noqa: E402
 
 _INFERENCE_PRECISION = {
     "float32": torch.float32,
@@ -75,24 +75,24 @@ def _prediction_record(xai, dataset_name, label, exp, scores, elapsed):
         return {
             "dataset": dataset_name,
             "model": label,
-            "explainerpfn": exp,
-            "explainerpfn_statistical+additive": exp,
-            "explainerpfn_additive": exp,
-            "explainerpfn_time": elapsed,
+            "explainertfm": exp,
+            "explainertfm_statistical+additive": exp,
+            "explainertfm_additive": exp,
+            "explainertfm_time": elapsed,
             "passthrough_active": True,
             "passthrough_r2": float(xai.passthrough_r2_),
         }
     return {
         "dataset": dataset_name,
         "model": label,
-        "explainerpfn": exp / np.sqrt(exp.shape[1]),
-        "explainerpfn_statistical+additive": xai.apply_correction(
+        "explainertfm": exp / np.sqrt(exp.shape[1]),
+        "explainertfm_statistical+additive": xai.apply_correction(
             scores, exp, kind=["statistical", "additive"]
         ),
-        "explainerpfn_additive": xai.apply_correction(
+        "explainertfm_additive": xai.apply_correction(
             scores, exp - exp.mean(axis=0), kind=["additive"]
         ),
-        "explainerpfn_time": elapsed,
+        "explainertfm_time": elapsed,
         "passthrough_active": False,
         "passthrough_r2": getattr(xai, "passthrough_r2_", None),
     }
@@ -160,7 +160,7 @@ def main():
     parser.add_argument(
         "--r2-threshold",
         default="none",
-        help="ExplainerPFN(r2_threshold=...): pairs whose scores are fitted by a linear "
+        help="ExplainerTFM(r2_threshold=...): pairs whose scores are fitted by a linear "
         "regression with at least this R^2 get the exact linear SHAP instead of the model's "
         "output (and no correction). 'none' (default) scores the raw model.",
     )
@@ -175,8 +175,8 @@ def main():
         metavar="DIR",
         help="Also store the explanations of every (model, dataset) as "
         "DIR/<model>/<dataset>.pkl with the keys of the results pickles "
-        "(explainerpfn, explainerpfn_statistical+additive, explainerpfn_additive, "
-        "explainerpfn_time), so tables and bootstrap CIs can be built later.",
+        "(explainertfm, explainertfm_statistical+additive, explainertfm_additive, "
+        "explainertfm_time), so tables and bootstrap CIs can be built later.",
     )
     parser.add_argument(
         "--resume",
@@ -236,7 +236,7 @@ def main():
                             args.random_state + order_idx
                         ).permutation(n_feat)
                     inv = np.argsort(perm)
-                    xai = ExplainerPFN(
+                    xai = ExplainerTFM(
                         model_path=model_path,
                         random_state=args.random_state,
                         device=args.device,

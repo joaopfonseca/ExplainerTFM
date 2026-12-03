@@ -18,7 +18,7 @@ from sklearn.pipeline import Pipeline
 
 # from tabpfn import TabPFNRegressor
 from tabpfn.base import check_cpu_warning, determine_precision
-from explainerpfn.preprocessing import (
+from explainertfm.preprocessing import (
     ExplainerEnsembleConfig,
     ReshapeFeatureDistributionsStep,
     EnsembleConfig,
@@ -36,16 +36,16 @@ from tabpfn.utils import (
     _get_ordinal_encoder,
     _transform_borders_one,
 )
-from explainerpfn.config import ModelInterfaceConfig
+from explainertfm.config import ModelInterfaceConfig
 
-from explainerpfn.inference import InferenceEngineCachePreprocessing
-from explainerpfn.model.attribution_head import (
+from explainertfm.inference import InferenceEngineCachePreprocessing
+from explainertfm.model.attribution_head import (
     AttributionHead,
     bucket_means,
     downsample_borders,
 )
-from explainerpfn.model_loading import load_model_criterion_config
-from explainerpfn.utils import (
+from explainertfm.model_loading import load_model_criterion_config
+from explainertfm.utils import (
     process_text_na_dataframe,
     linear_correction,
     additive_correction,
@@ -105,7 +105,7 @@ class RegressorModelSpecs(BaseModelSpecs):
         self.norm_criterion = norm_criterion
 
 
-def initialize_explainerpfn_model(
+def initialize_explainertfm_model(
     model_path: Union[str, Path, Literal["auto"], RegressorModelSpecs],
     fit_mode: Literal["low_memory", "fit_preprocessors", "fit_with_cache"],
 ) -> RegressorModelSpecs:
@@ -114,7 +114,7 @@ def initialize_explainerpfn_model(
     Args:
         model_path: Path or directive ("auto") to load the pre-trained model
             from. Trainer checkpoints written by
-            ``scripts/train/train_explainerpfn.py`` (``checkpoint_*.pt``) are also
+            ``scripts/train/train_explainertfm.py`` (``checkpoint_*.pt``) are also
             accepted: only the model weights are used, with the bar
             distribution and architecture config taken from the foundation
             model the run was fine-tuned from. If the checkpoint carries a
@@ -239,7 +239,7 @@ def translate_probs_across_borders(
     return (prob_left[..., 1:] - prob_left[..., :-1]).clamp_min(0.0)
 
 
-class ExplainerPFN:  # (TabPFNRegressor):
+class ExplainerTFM:  # (TabPFNRegressor):
     """
     A class to handle the SHAP values for a PFN model.
 
@@ -462,7 +462,7 @@ class ExplainerPFN:  # (TabPFNRegressor):
             else rng.integers(0, 2**31 - 1)
         )
 
-        self.model_, self.config_, self.bardist_ = initialize_explainerpfn_model(
+        self.model_, self.config_, self.bardist_ = initialize_explainertfm_model(
             model_path=self.model_path,
             fit_mode=self.fit_mode,
         )
@@ -653,7 +653,7 @@ class ExplainerPFN:  # (TabPFNRegressor):
         warnings.warn(
             f"The linear fit of the scores on the features has R^2 = "
             f"{self.passthrough_r2_:.3f} >= r2_threshold = {self.r2_threshold}, so "
-            "ExplainerPFN returns the exact SHAP values of that linear fit instead of the "
+            "ExplainerTFM returns the exact SHAP values of that linear fit instead of the "
             "model's predictions. To disable this passthrough, set `r2_threshold` to 1.0 "
             "or None.",
             UserWarning,
@@ -872,7 +872,7 @@ class ExplainerPFN:  # (TabPFNRegressor):
     @config_context(transform_output="default")  # type: ignore
     def fit(self, X, y):
         """
-        Feed background data to ExplainerPFN.
+        Feed background data to ExplainerTFM.
 
         Parameters
         ----------
@@ -1261,7 +1261,7 @@ class ExplainerPFN:  # (TabPFNRegressor):
 
         When this instance was not fitted itself but borrows pre-fitted
         ``executor_`` objects (the notebook 6 training-loop pattern, where the
-        executors come from a throwaway ``ExplainerPFN.fit`` call), the
+        executors come from a throwaway ``ExplainerTFM.fit`` call), the
         fit-time encoding attributes are absent. The executors were built from
         already-encoded data, so the numeric query features only need a dtype
         coercion.
@@ -1399,7 +1399,7 @@ class ExplainerPFN:  # (TabPFNRegressor):
         and config are embedded as additive ``head_state_dict``/``head_config``
         keys. These are ignored by older loaders, and are picked up
         automatically by :meth:`load_attribution_head` (and hence by
-        ``ExplainerPFN(model_path=...)``) so the file is self-contained.
+        ``ExplainerTFM(model_path=...)``) so the file is self-contained.
 
         Args:
             model:

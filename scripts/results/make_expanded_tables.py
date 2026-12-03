@@ -5,16 +5,16 @@ Writes to ``notebooks/paper_results/tables/`` (or ``--tables-dir``):
 ``expanded_main.tex``, ``expanded_main_<metric>.tex``
     main results: one table with a panel per metric (Pearson, Spearman, top-k Jaccard) or a single
     metric; inside a panel, one block per feature-count bucket (all datasets, d in [3,7), [7,11),
-    [11,15)) with EPFN and the n = 10 surrogates as rows and one column per base-model family
+    [11,15)) with ETFM and the n = 10 surrogates as rows and one column per base-model family
     plus an overall column. Best per column and block in bold, second best underlined.
 ``expanded_<metric>_by_family.tex``, ``expanded_<metric>_by_family_with_ci.tex``
     appendix: every method (all surrogate sample sizes) per family; the second adds the 95%
     dataset-bootstrap CI.
 ``expanded_paired_<metric>.tex``
-    EPFN minus each n = 10 surrogate (and minus EPFN without passthrough): mean difference,
+    ETFM minus each n = 10 surrogate (and minus ETFM without passthrough): mean difference,
     95% CI, win rate, Wilcoxon p.
 ``expanded_per_dataset_<family>.tex``
-    appendix: Pearson per dataset for EPFN and the n = 10 surrogates (plain ``tabular``).
+    appendix: Pearson per dataset for ETFM and the n = 10 surrogates (plain ``tabular``).
 
     python scripts/results/make_expanded_tables.py
 """
@@ -36,11 +36,11 @@ FAMILY_LABELS = {"random_forest": "RF", "xgboost": "XGB", "mlp": "MLP", "logreg"
                  "knn": "k-NN", "all": "All"}
 BUCKETS = ["[3,7)", "[7,11)", "[11,15)"]
 METRIC_LABELS = {"pearson": "Pearson", "spearman": "Spearman", "jaccard": "Jaccard"}
-MAIN_METHODS = ["EPFN", "EPFN (no passthrough)", "EPFN (raw)"] + [
+MAIN_METHODS = ["ETFM", "ETFM (no passthrough)", "ETFM (raw)"] + [
     f"{p}_n{n}" for p in ("MLP", "RFR", "TABPFN") for n in (2, 4, 6, 8, 10)]
 COMPARE = ["MLP_n10", "RFR_n10", "TABPFN_n10"]
-LABEL = {"EPFN": "EPFN", "EPFN (no passthrough)": "EPFN (no passthrough)",
-         "EPFN (raw)": "EPFN (raw)", "MLP": "MLP", "RFR": "RF",
+LABEL = {"ETFM": "ETFM", "ETFM (no passthrough)": "ETFM (no passthrough)",
+         "ETFM (raw)": "ETFM (raw)", "MLP": "MLP", "RFR": "RF",
          "TABPFN": "TabPFN"}
 COLUMNS = FAMILIES + ["all"]
 
@@ -117,7 +117,7 @@ def by_family_table(summary: pd.DataFrame, metric: str, with_ci: bool) -> str:
     return latex_table(header, body, last)
 
 
-MAIN_ROWS = ["EPFN", "EPFN (no passthrough)", "EPFN (raw)"] + [
+MAIN_ROWS = ["ETFM", "ETFM (no passthrough)", "ETFM (raw)"] + [
     f"{p}_n{n}" for p in ("MLP", "RFR", "TABPFN") for n in (2, 6, 10)]
 BUCKET_LABELS = {"all": "All datasets", "[3,7)": "$d\\in[3,7)$", "[7,11)": "$d\\in[7,11)$",
                  "[11,15)": "$d\\in[11,15)$"}
@@ -158,13 +158,13 @@ def main_table(summary: pd.DataFrame, metrics: tuple[str, ...]) -> str:
     return "\n".join(lines)
 
 
-def paired_table(paired: pd.DataFrame, metric: str, reference: str = "EPFN") -> str:
-    """``reference`` minus each baseline and minus EPFN without the passthrough."""
+def paired_table(paired: pd.DataFrame, metric: str, reference: str = "ETFM") -> str:
+    """``reference`` minus each baseline and minus ETFM without the passthrough."""
     sub = paired[(paired.metric == metric) & (paired.bucket == "all")]
     if "reference" in sub:
         sub = sub[sub.reference == reference]
     values = {(r.method, r.family): r for r in sub.itertuples()}
-    compare = ["EPFN (no passthrough)"] + COMPARE
+    compare = ["ETFM (no passthrough)"] + COMPARE
     body = []
     for method in compare:
         name, n = method_label(method)
@@ -184,21 +184,21 @@ def paired_table(paired: pd.DataFrame, metric: str, reference: str = "EPFN") -> 
 
 def per_dataset_table(per_dataset: pd.DataFrame, family: str, metric: str = "pearson") -> str:
     sub = per_dataset[per_dataset.family == family]
-    methods = ["EPFN", "EPFN (no passthrough)"] + COMPARE
+    methods = ["ETFM", "ETFM (no passthrough)"] + COMPARE
     wide = sub.pivot(index="dataset", columns="method", values=metric)[methods]
     meta = sub.drop_duplicates("dataset").set_index("dataset")
     body = []
     for dataset in sorted(wide.index):
         values = [wide.loc[dataset, m] for m in methods]
-        # the ablation column is shown but not ranked (it would tie with EPFN on most pairs)
-        ranked = ranks([v for m, v in zip(methods, values) if m != "EPFN (no passthrough)"])
+        # the ablation column is shown but not ranked (it would tie with ETFM on most pairs)
+        ranked = ranks([v for m, v in zip(methods, values) if m != "ETFM (no passthrough)"])
         rk = iter(ranked)
-        cells = [_mean(v) if m == "EPFN (no passthrough)" else mark(_mean(v), next(rk))
+        cells = [_mean(v) if m == "ETFM (no passthrough)" else mark(_mean(v), next(rk))
                  for m, v in zip(methods, values)]
         name = pretty_name(dataset)
         body.append([name, str(int(meta.loc[dataset, "d"])), str(int(meta.loc[dataset, "n"]))]
                     + cells)
-    header = ["Dataset", "$d$", "$n$", "EPFN", "no pass.", "MLP-10", "RF-10", "TabPFN-10"]
+    header = ["Dataset", "$d$", "$n$", "ETFM", "no pass.", "MLP-10", "RF-10", "TabPFN-10"]
     return latex_table(header, body)
 
 

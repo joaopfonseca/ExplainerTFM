@@ -1,9 +1,9 @@
-"""Tests for the ``r2_threshold`` linear passthrough of ExplainerPFN."""
+"""Tests for the ``r2_threshold`` linear passthrough of ExplainerTFM."""
 
 import numpy as np
 import pytest
 
-from explainerpfn.base import ExplainerPFN
+from explainertfm.base import ExplainerTFM
 
 
 def _data(noise=0.0, n=80, d=3, seed=0):
@@ -14,24 +14,24 @@ def _data(noise=0.0, n=80, d=3, seed=0):
 
 
 def test_default_threshold_is_point_nine_and_validated():
-    assert ExplainerPFN().r2_threshold == 0.9
-    assert ExplainerPFN(r2_threshold=None).r2_threshold is None
+    assert ExplainerTFM().r2_threshold == 0.9
+    assert ExplainerTFM(r2_threshold=None).r2_threshold is None
     for bad in (0.0, -0.1, 1.5):
         with pytest.raises(ValueError, match="r2_threshold"):
-            ExplainerPFN(r2_threshold=bad)
+            ExplainerTFM(r2_threshold=bad)
 
 
 @pytest.mark.parametrize("threshold", [None, 1.0])
 def test_threshold_none_or_one_disables_the_passthrough(threshold):
     X, y, _ = _data()
-    xai = ExplainerPFN(r2_threshold=threshold)
+    xai = ExplainerTFM(r2_threshold=threshold)
     xai._fit_passthrough(X, y)
     assert not xai.passthrough_active_ and xai.passthrough_r2_ is None
 
 
 def test_passthrough_returns_exact_linear_shap_and_warns():
     X, y, coef = _data()
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai._fit_passthrough(X, y)
     assert xai.passthrough_active_ and xai.passthrough_r2_ > 0.99
     with pytest.warns(UserWarning, match="set `r2_threshold` to 1.0 or None"):
@@ -42,13 +42,13 @@ def test_passthrough_returns_exact_linear_shap_and_warns():
 def test_poor_linear_fit_does_not_trigger_the_passthrough():
     X, _, _ = _data()
     y = np.random.default_rng(1).normal(size=len(X))
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai._fit_passthrough(X, y)
     assert not xai.passthrough_active_ and xai.passthrough_r2_ < 0.9
 
 
 def test_constant_scores_do_not_trigger_the_passthrough():
     X, _, _ = _data()
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai._fit_passthrough(X, np.ones(len(X)))
     assert not xai.passthrough_active_

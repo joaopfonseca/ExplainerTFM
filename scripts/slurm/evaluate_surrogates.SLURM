@@ -9,7 +9,7 @@
 # Results: notebooks/paper_results/pickles/predictions/<family>/surrogates/<dataset>.pkl
 #   (keys <predictor>_n<n> and <predictor>_n<n>_time) and
 #   logs/benchmarks/evaluation/surrogates/<family>/shard<i>.csv.
-#SBATCH --job-name=epfn_surr
+#SBATCH --job-name=etfm_surr
 #SBATCH --output=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.out
 #SBATCH --error=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.err
 #SBATCH --array=0-45%6
@@ -22,7 +22,7 @@
 #SBATCH --nodelist=corsa
 
 set -uo pipefail
-cd /mnt/storage/admindi/home/jfonseca/ExplainerPFN
+cd /mnt/storage/admindi/home/jfonseca/ExplainerTFM
 source .venv/bin/activate
 export TQDM_MININTERVAL=60
 
@@ -30,7 +30,7 @@ FAMILIES="${FAMILIES:-random_forest xgboost mlp logreg knn}"
 GT=notebooks/paper_results/pickles/ground_truth
 PRED="${PRED:-notebooks/paper_results/pickles/predictions}"
 LOGS="${LOGS:-logs/benchmarks/evaluation}"
-N_SHARDS=$(python -c "from explainerpfn.datasets import REGISTRY; print(len(REGISTRY))")
+N_SHARDS=$(python -c "from explainertfm.datasets import REGISTRY; print(len(REGISTRY))")
 if [ "${SLURM_ARRAY_TASK_ID}" -ge "${N_SHARDS}" ]; then
   echo "array index ${SLURM_ARRAY_TASK_ID} >= ${N_SHARDS} datasets: fix --array" >&2
   exit 1

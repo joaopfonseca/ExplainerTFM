@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from scipy.stats import kendalltau
 
-from explainerpfn.metrics._base import (
+from explainertfm.metrics._base import (
     _find_neighbors,
     _get_importance_mask,
     jaccard_similarity,

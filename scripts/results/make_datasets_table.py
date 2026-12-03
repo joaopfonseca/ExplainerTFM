@@ -25,8 +25,8 @@ from _common import PICKLES_DIR, TABLES_DIR, add_repo_to_path, pretty_name  # no
 
 add_repo_to_path()
 
-from explainerpfn.datasets import ExpandedDatasets  # noqa: E402
-from explainerpfn.datasets.processing import normalize_name  # noqa: E402
+from explainertfm.datasets import ExpandedDatasets  # noqa: E402
+from explainertfm.datasets.processing import normalize_name  # noqa: E402
 
 from expanded_metrics import EXCLUDED  # noqa: E402
 

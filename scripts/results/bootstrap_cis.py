@@ -59,8 +59,8 @@ def compute_all_cis(results, base_model_name):
     records = []
 
     methods = {
-        "EPFN": "explainerpfn_statistical+additive",
-        "EPFN (raw)": "explainerpfn",
+        "ETFM": "explainertfm_statistical+additive",
+        "ETFM (raw)": "explainertfm",
     }
     # Few-shot methods
     for predictor in ["mlp", "rfr", "tabpfn"]:

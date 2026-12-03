@@ -1,7 +1,7 @@
 """Metrics and confidence intervals of the expanded benchmark.
 
 Reads the ground truth (``pickles/ground_truth/<family>/<dataset>.pkl``) and the
-predictions (``pickles/predictions/<family>/{epfn,surrogates}/<dataset>.pkl``) and
+predictions (``pickles/predictions/<family>/{etfm,surrogates}/<dataset>.pkl``) and
 writes, under ``notebooks/paper_results/csv/``:
 
 ``expanded_per_dataset.csv``
@@ -13,14 +13,14 @@ writes, under ``notebooks/paper_results/csv/``:
     mean over datasets of every metric per (family, bucket, method) with a 95% bootstrap CI
     obtained by resampling datasets.
 ``expanded_paired.csv``
-    ``reference`` (EPFN) minus every other method, per (family, bucket, metric): mean
+    ``reference`` (ETFM) minus every other method, per (family, bucket, metric): mean
     difference, 95% CI (paired dataset bootstrap), win rate and a two-sided Wilcoxon p-value.
 
-``EPFN`` is ``ExplainerPFN(r2_threshold=0.9)``, the main method; ``EPFN (no passthrough)`` is the
-same model with ``r2_threshold=None`` and ``EPFN (raw)`` its uncorrected output. Here the passthrough
-is applied offline to the stored EPFN (no passthrough) predictions: if a linear regression of the base-model scores on the features (fitted on the rows
-EPFN sees, no labels or SHAP) reaches R^2 >= ``PASSTHROUGH_R2``, the exact SHAP of that regression,
-``coef * (x - mean)``, replaces EPFN's output. The threshold was fixed before seeing the results.
+``ETFM`` is ``ExplainerTFM(r2_threshold=0.9)``, the main method; ``ETFM (no passthrough)`` is the
+same model with ``r2_threshold=None`` and ``ETFM (raw)`` its uncorrected output. Here the passthrough
+is applied offline to the stored ETFM (no passthrough) predictions: if a linear regression of the base-model scores on the features (fitted on the rows
+ETFM sees, no labels or SHAP) reaches R^2 >= ``PASSTHROUGH_R2``, the exact SHAP of that regression,
+``coef * (x - mean)``, replaces ETFM's output. The threshold was fixed before seeing the results.
 
 Datasets in ``EXCLUDED`` fail the pre-registered non-degeneracy criterion (base-model AUC >= 0.55)
 and are left out of every aggregate (``--include-excluded`` keeps them).
@@ -53,8 +53,8 @@ from _common import (  # noqa: E402
 
 add_repo_to_path()
 
-from explainerpfn.datasets import ExpandedDatasets  # noqa: E402
-from explainerpfn.utils import fit_linear_passthrough  # noqa: E402
+from explainertfm.datasets import ExpandedDatasets  # noqa: E402
+from explainertfm.utils import fit_linear_passthrough  # noqa: E402
 
 FAMILIES = ["random_forest", "xgboost", "mlp", "logreg", "knn"]
 # Pre-registered criterion: base-model test AUC >= 0.55. Only this dataset fails it
@@ -65,14 +65,14 @@ METRICS = ["pearson", "spearman", "jaccard"]
 RANDOM_STATE = 42
 JACCARD_PERC = 1.0 / 3.0
 PASSTHROUGH_R2 = 0.9
-PASSTHROUGH = "EPFN"
-NO_PASSTHROUGH = "EPFN (no passthrough)"
+PASSTHROUGH = "ETFM"
+NO_PASSTHROUGH = "ETFM (no passthrough)"
 REFERENCES = [PASSTHROUGH]
 
 # Method label -> (file, key). Labels follow make_tables.py.
 METHODS: dict[str, tuple[str, str]] = {
-    NO_PASSTHROUGH: ("epfn", "explainerpfn_statistical+additive"),
-    "EPFN (raw)": ("epfn", "explainerpfn"),
+    NO_PASSTHROUGH: ("etfm", "explainertfm_statistical+additive"),
+    "ETFM (raw)": ("etfm", "explainertfm"),
 }
 for _p in ("mlp", "rfr", "tabpfn"):
     for _n in (2, 4, 6, 8, 10):
@@ -158,16 +158,16 @@ def pair_metrics(family: str, dataset: str, meta: dict, shap: np.ndarray,
     return rows
 
 
-def apply_passthrough(X_train, X_test, scores, epfn_pred, threshold: float = PASSTHROUGH_R2):
-    """``(prediction, r2, passed_through)``: what ``ExplainerPFN(r2_threshold=...)`` returns.
+def apply_passthrough(X_train, X_test, scores, etfm_pred, threshold: float = PASSTHROUGH_R2):
+    """``(prediction, r2, passed_through)``: what ``ExplainerTFM(r2_threshold=...)`` returns.
 
-    Offline version used on the stored predictions: the linear fit uses the same rows EPFN is
+    Offline version used on the stored predictions: the linear fit uses the same rows ETFM is
     fitted on (``X_train`` and ``X_test`` with their scores).
     """
     X_fit = np.vstack([np.asarray(X_train, float), np.asarray(X_test, float)])
     coef, mean, r2 = fit_linear_passthrough(X_fit, scores)
     if not r2 >= threshold:
-        return np.asarray(epfn_pred, float), r2, False
+        return np.asarray(etfm_pred, float), r2, False
     return coef * (np.asarray(X_test, float) - mean), r2, True
 
 
@@ -175,37 +175,37 @@ def _load_pair(root: Path, family: str, slug: str):
     with open(root / "ground_truth" / family / f"{slug}.pkl", "rb") as f:
         gt = pickle.load(f)
     files = {}
-    for kind in ("epfn", "surrogates"):
+    for kind in ("etfm", "surrogates"):
         with open(root / "predictions" / family / kind / f"{slug}.pkl", "rb") as f:
             files[kind] = pickle.load(f)
     preds = {m: files[kind][key] for m, (kind, key) in METHODS.items() if key in files[kind]}
     times = {}
     for m, (kind, key) in METHODS.items():
-        t = files[kind].get(f"{key}_time", files[kind].get("explainerpfn_time") if kind == "epfn"
+        t = files[kind].get(f"{key}_time", files[kind].get("explainertfm_time") if kind == "etfm"
                             else None)
         if t is not None:
             times[m] = float(t)
     return gt, preds, times
 
 
-def load_cluster_epfn(root: Path, family: str, slug: str):
-    """Main EPFN prediction from the ``predictions_passthrough`` run, or None if it is missing.
+def load_cluster_etfm(root: Path, family: str, slug: str):
+    """Main ETFM prediction from the ``predictions_passthrough`` run, or None if it is missing.
 
-    That run scores ``ExplainerPFN(r2_threshold=0.9)``: the corrected output, or the exact linear
+    That run scores ``ExplainerTFM(r2_threshold=0.9)``: the corrected output, or the exact linear
     SHAP where the passthrough fired. Returns ``(prediction, r2, passthrough_active)``.
     """
-    path = root / "predictions_passthrough" / family / "epfn" / f"{slug}.pkl"
+    path = root / "predictions_passthrough" / family / "etfm" / f"{slug}.pkl"
     if not path.exists():
         return None
     with open(path, "rb") as f:
         rec = pickle.load(f)
-    return (rec["explainerpfn_statistical+additive"], float(rec["passthrough_r2"]),
+    return (rec["explainertfm_statistical+additive"], float(rec["passthrough_r2"]),
             bool(rec["passthrough_active"]))
 
 
 def _worker(root, family, slug, meta, n_boot):
     gt, preds, times = _load_pair(Path(root), family, slug)
-    cluster = load_cluster_epfn(Path(root), family, slug)
+    cluster = load_cluster_etfm(Path(root), family, slug)
     if cluster is not None:
         preds[PASSTHROUGH], r2, used = cluster
         source = "cluster"
@@ -214,7 +214,7 @@ def _worker(root, family, slug, meta, n_boot):
             gt["X_train"], gt["X_test"],
             np.concatenate([gt["y_train_scores"], gt["y_test_scores"]]), preds[NO_PASSTHROUGH])
         source = "offline"
-    times[PASSTHROUGH] = times.get(NO_PASSTHROUGH, np.nan)  # the linear fit is negligible next to EPFN
+    times[PASSTHROUGH] = times.get(NO_PASSTHROUGH, np.nan)  # the linear fit is negligible next to ETFM
     meta = {**meta, "n_test": int(gt["n_test"]), "test_auc": float(gt["test_auc"]),
             "passthrough_r2": r2, "passthrough_used": used, "passthrough_source": source}
     return pair_metrics(family, gt["dataset"], meta, gt["shap"], preds, times, n_boot)
@@ -222,7 +222,7 @@ def _worker(root, family, slug, meta, n_boot):
 
 def dataset_meta() -> dict[str, dict]:
     """``{slug: {bucket, d, n}}`` of the frozen registry."""
-    from explainerpfn.datasets.processing import normalize_name
+    from explainertfm.datasets.processing import normalize_name
 
     registry = ExpandedDatasets().registry
     return {normalize_name(r.dataset): {"bucket": r.bucket, "d": int(r.d), "n": int(r.n)}
@@ -282,7 +282,7 @@ def _groups(df: pd.DataFrame):
 
 
 def paired_comparison(per_dataset: pd.DataFrame, n_boot: int = 10000,
-                      reference: str = "EPFN") -> pd.DataFrame:
+                      reference: str = "ETFM") -> pd.DataFrame:
     """``reference`` minus every other method over datasets (paired)."""
     df = per_dataset.copy()
     allf = df.groupby(["dataset", "bucket", "method"], as_index=False)[METRICS].mean()
@@ -357,7 +357,7 @@ def main(argv=None) -> int:
 
 def excluded_slugs() -> set[str]:
     """Slugs (artifact file stems) of the excluded datasets."""
-    from explainerpfn.datasets.processing import normalize_name
+    from explainertfm.datasets.processing import normalize_name
 
     return {normalize_name(d) for d in
             (r.dataset for r in ExpandedDatasets().registry.itertuples())

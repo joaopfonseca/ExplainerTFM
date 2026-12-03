@@ -1,4 +1,4 @@
-"""Multi-attribution readout for ExplainerPFN.
+"""Multi-attribution readout for ExplainerTFM.
 
 Two backbone modes feed this module:
 

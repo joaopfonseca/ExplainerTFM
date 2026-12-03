@@ -1,6 +1,6 @@
 """Efficiency-residual analysis.
 
-Quantifies Shapley *efficiency-axiom* adherence of ExplainerPFN outputs at each
+Quantifies Shapley *efficiency-axiom* adherence of ExplainerTFM outputs at each
 post-processing stage, over the cached synthetic ablation datasets produced by
 ``notebooks/10-ablations.ipynb``.
 
@@ -10,10 +10,10 @@ The efficiency axiom requires, per instance i:
 We report the *relative* efficiency residual
     | sum_j phi_{ij} - (y_hat_i - v) | / | y_hat_i - v |
 per instance, aggregated (mean / median / 90th percentile) per dataset and pooled,
-for four ExplainerPFN stages plus a SHAP sanity baseline:
+for four ExplainerTFM stages plus a SHAP sanity baseline:
 
     Raw                     : transformer output, no post-processing
-                              (unscaled from the stored EPFN_raw = out / sqrt(n_cols))
+                              (unscaled from the stored ETFM_raw = out / sqrt(n_cols))
     Statistical (affine)    : mean re-centering + variance rescaling only
     Additive                : instance-level efficiency step (Eq. 7) on column-centered raw
     Statistical+Additive    : full pipeline (affine then instance-level) -> residual ~ 0
@@ -26,7 +26,7 @@ Outputs go to ``notebooks/paper_results/``:
     figures/efficiency_residuals_by_observations.pdf   median residual vs n_samples
 
 NOTE: the few-shot surrogate context (TabPFN_n2/n10) is intentionally omitted;
-this analysis only covers the ExplainerPFN post-processing stages and the SHAP
+this analysis only covers the ExplainerTFM post-processing stages and the SHAP
 sanity baseline.
 """
 import pickle
@@ -61,17 +61,17 @@ EPS = 1e-9  # guard for |y_hat - v| ~ 0 in the relative residual denominator
 # Stage name -> (key, source, unscale?, own_base?)
 #   source:   "results" -> ablations_synthetic_datasets_results.pkl
 #             "data"    -> ablations_synthetic_datasets.pkl
-#   unscale:  EPFN_raw was stored as out / sqrt(n_cols); undo it to recover ŷ-units.
+#   unscale:  ETFM_raw was stored as out / sqrt(n_cols); undo it to recover ŷ-units.
 #   own_base: if True, measure residual against the method's *own* base value
 #             v = mean(ŷ - Σφ) (used for SHAP, whose masker is X_train, so its base
 #             value is mean(ŷ over X_train), not mean(ŷ) over the full set).
-#             ExplainerPFN's base value IS mean(ŷ) (base_value_), so it uses the
+#             ExplainerTFM's base value IS mean(ŷ) (base_value_), so it uses the
 #             common v = mean(ŷ).
 STAGES = [
-    ("Raw", "EPFN_raw", "results", True, False),
-    ("Statistical (affine)", "EPFN_statistical", "results", False, False),
-    ("Additive", "EPFN_additive", "results", False, False),
-    ("Statistical+Additive", "EPFN_statistical+additive", "results", False, False),
+    ("Raw", "ETFM_raw", "results", True, False),
+    ("Statistical (affine)", "ETFM_statistical", "results", False, False),
+    ("Additive", "ETFM_additive", "results", False, False),
+    ("Statistical+Additive", "ETFM_statistical+additive", "results", False, False),
     ("SHAP (sanity)", "shap", "data", False, True),
 ]
 
@@ -123,12 +123,12 @@ def main():
         n_samp = int(data["n_samples"][i])
         y_hat = _arr(data["y_pred"][i]).ravel()
         v = float(np.mean(y_hat))
-        n_cols = _arr(results["EPFN_raw"][i]).shape[1]  # attribution columns
+        n_cols = _arr(results["ETFM_raw"][i]).shape[1]  # attribution columns
 
         rec = {"n_features": n_feat, "n_samples": n_samp, "n_cols": n_cols}
         for label, key, source, unscale, own_base in STAGES:
             phi = _arr(data[key][i]) if source == "data" else _arr(results[key][i])
-            if unscale:  # EPFN_raw was stored as out / sqrt(n_cols); undo it
+            if unscale:  # ETFM_raw was stored as out / sqrt(n_cols); undo it
                 phi = phi * np.sqrt(n_cols)
             v_stage = float(np.mean(y_hat - phi.sum(axis=1))) if own_base else v
             rel, n_skip = relative_residual(phi, y_hat, v_stage)
@@ -167,14 +167,14 @@ def main():
         summary_tex[c] = summary_tex[c].map(lambda x: f"{x:.3e}")
 
     caption = (
-        "Relative efficiency-axiom residual of ExplainerPFN attributions at each "
+        "Relative efficiency-axiom residual of ExplainerTFM attributions at each "
         "post-processing stage, pooled over the 950 synthetic ablation datasets "
         "from Appendix~G. For each instance $i$ we report "
         "$|\\sum_j \\hat\\phi_{ij} - (\\hat y_i - v)| / |\\hat y_i - v|$ with "
         "$v = \\mathrm{mean}(\\hat y)$; the columns give the mean, median, and 90th "
         "percentile of the per-dataset medians (lower is better; 0 indicates exact "
         "efficiency). ``Raw'' is the transformer output (unscaled from the stored "
-        "$\\mathrm{EPFN\\_raw} / \\sqrt{m}$); ``Statistical (affine)'' applies mean "
+        "$\\mathrm{ETFM\\_raw} / \\sqrt{m}$); ``Statistical (affine)'' applies mean "
         "re-centering and variance rescaling only; ``Additive'' applies the "
         "instance-level efficiency step (Eq.~7); ``Statistical+Additive'' is the "
         "full pipeline; ``SHAP (sanity)'' is the ground-truth Shapley value "

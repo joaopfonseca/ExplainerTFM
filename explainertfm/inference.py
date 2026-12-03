@@ -13,14 +13,14 @@ import torch
 
 from tabpfn.model.memory import MemoryUsageEstimator
 from tabpfn.inference import InferenceEngine
-from explainerpfn.preprocessing import (
+from explainertfm.preprocessing import (
     SequentialFeatureTransformer,
     EnsembleConfig,
     fit_preprocessing,
 )
 from tabpfn.utils import get_autocast_context
 
-from explainerpfn.utils import prepare_explanation_dataset
+from explainertfm.utils import prepare_explanation_dataset
 
 
 @dataclass

@@ -3,7 +3,7 @@ import torch
 
 def get_pdfs(full_outputs):
     """
-    Get the pdfs from the full prediction output of ExplainerPFN.
+    Get the pdfs from the full prediction output of ExplainerTFM.
     The output is given as a tuple of (pdfs, cdfs, bucket_means).
     """
     criterion = full_outputs["criterion"]

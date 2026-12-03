@@ -1,8 +1,8 @@
 from typing import Any
 from torch import nn
-from explainerpfn.model.config import ModelConfig, ArchitectureConfig
-from explainerpfn.model.transformer import PerFeatureTransformer
-from explainerpfn.model.encoders import (
+from explainertfm.model.config import ModelConfig, ArchitectureConfig
+from explainertfm.model.transformer import PerFeatureTransformer
+from explainertfm.model.encoders import (
     SeqEncStep,
     SequentialEncoder,
     RemoveEmptyFeaturesEncoderStep,

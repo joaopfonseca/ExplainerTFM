@@ -1,4 +1,4 @@
-"""Few-shot (semi-supervised) surrogate benchmarks under the EPFN protocol.
+"""Few-shot (semi-supervised) surrogate benchmarks under the ETFM protocol.
 
 Reproduces notebook 8's few-shot explainers -- a TabPFN / MLP / RF regressor
 trained on ``n`` exact-SHAP examples to predict per-feature Shapley values --
@@ -10,7 +10,7 @@ Two protocols are evaluated so the comparison is unambiguous:
 
 * ``aligned``  -- the ``n`` examples are drawn from ``concat(X_train, X_test)``
   and the surrogate is conditioned on the base model's **scores** in addition
-  to the features, i.e. the same information ExplainerPFN receives.
+  to the features, i.e. the same information ExplainerTFM receives.
 * ``original`` -- the ``n`` examples are drawn from ``X_train`` and the
   surrogate is conditioned on the **true labels** (as in notebook 8).
 

@@ -1,8 +1,8 @@
 """Online synthetic training-data generation with exact do-Shapley labels.
 
-This module replaces ExplainerPFN's legacy surrogate-SHAP generator. It wraps
-:class:`~explainerpfn.train.dag_generators.DAGGenerator` (a copy of the
-DiffusionExplainerPFN generator) with ExplainerPFN-specific defaults and
+This module replaces ExplainerTFM's legacy surrogate-SHAP generator. It wraps
+:class:`~explainertfm.train.dag_generators.DAGGenerator` (a copy of the
+DiffusionExplainerPFN generator) with ExplainerTFM-specific defaults and
 exposes:
 
 * :class:`SyntheticDataGenerator` — draws datasets from random structural
@@ -14,7 +14,7 @@ exposes:
   instead DiffusionExplainerPFN's mechanism for scaling to d > 15.
 * :class:`TrainingBatchIterator` — a background producer that generates and
   preprocesses datasets online (no pickle files), yielding the same batch
-  dictionaries the legacy ``notebooks/6-train-explainerpfn.ipynb`` ``read_data``
+  dictionaries the legacy ``notebooks/6-train-explainertfm.ipynb`` ``read_data``
   used to return.
 
 Label semantics
@@ -46,16 +46,16 @@ import threading
 import numpy as np
 import pandas as pd
 
-from explainerpfn.train.dag_generators import DAGGenerator
+from explainertfm.train.dag_generators import DAGGenerator
 
 __all__ = ["SyntheticDataGenerator", "TrainingBatchIterator"]
 
 
-# Default configuration tuned for ExplainerPFN's proof-of-concept regime.
+# Default configuration tuned for ExplainerTFM's proof-of-concept regime.
 # These deliberately differ from DiffusionExplainerPFN's v29 scaling config:
 # notably ``sink_sigmoid_steepness_range`` is the DEPFN default (0.5, 3.0),
 # not v29's (3, 10) which exists to defeat LinearSHAP — a DEPFN-specific
-# premise that ExplainerPFN does not share.
+# premise that ExplainerTFM does not share.
 _DEFAULT_KWARGS = dict(
     n_features_range=(3, 15),  # inclusive
     n_samples_range=(250, 5000),  # inclusive
@@ -300,7 +300,7 @@ class TrainingBatchIterator:
 
     Replaces the pickle-file ``read_data`` pipeline: a background thread
     generates datasets with :class:`SyntheticDataGenerator`, runs
-    ``ExplainerPFN(fit_mode="low_memory").fit(X, y)`` to build the per-feature
+    ``ExplainerTFM(fit_mode="low_memory").fit(X, y)`` to build the per-feature
     preprocessing executors, drops the fitted model (keeping only executor
     configs), and queues the resulting batch dicts. Callers consume them with
     :meth:`next_batch`.
@@ -381,8 +381,8 @@ class TrainingBatchIterator:
     # ------------------------------------------------------------------
 
     def _preprocess(self, dataset):
-        """Fit a throwaway ExplainerPFN and return the training batch dict."""
-        from explainerpfn.base import ExplainerPFN
+        """Fit a throwaway ExplainerTFM and return the training batch dict."""
+        from explainertfm.base import ExplainerTFM
         import torch
 
         X = np.asarray(dataset["X"].values, dtype=np.float64)
@@ -419,9 +419,9 @@ class TrainingBatchIterator:
             design = np.column_stack([X, np.ones(len(X))])
             coef, *_ = np.linalg.lstsq(design, y, rcond=None)
             prior = ((X - X.mean(axis=0)) * coef[:-1]) / feature_exp_std
-            prior_r2 = ExplainerPFN._linear_r2_cv(X, y)
+            prior_r2 = ExplainerTFM._linear_r2_cv(X, y)
 
-        xai = ExplainerPFN(
+        xai = ExplainerTFM(
             fit_mode="low_memory",
             random_state=self.random_state,
             device="cpu",

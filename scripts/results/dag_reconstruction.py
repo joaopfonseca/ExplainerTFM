@@ -1,6 +1,6 @@
 """DAG-reconstruction appendix figure.
 
-Samples synthetic datasets from known DAGs, runs zero-shot ExplainerPFN, turns
+Samples synthetic datasets from known DAGs, runs zero-shot ExplainerTFM, turns
 the mean absolute attribution of every (target, feature) pair into a directed
 graph, and compares it with the true DAG using graph edit distance.
 
@@ -45,8 +45,8 @@ from _common import (  # noqa: E402
 
 add_repo_to_path()
 
-from explainerpfn.base import ExplainerPFN  # noqa: E402
-from explainerpfn.train import DAGGenerator  # noqa: E402
+from explainertfm.base import ExplainerTFM  # noqa: E402
+from explainertfm.train import DAGGenerator  # noqa: E402
 
 RANDOM_STATE = 42
 N_DATASETS = 50
@@ -157,7 +157,7 @@ def main() -> None:
     # --- Example used for the ground-truth / reconstructed panels ---
     df, dag = sample_dag_dataframe(generator, N_SAMPLES)
     df = clean_frame(df)
-    model = ExplainerPFN(model_path=resolve_model_path(args.model_path), device=args.device,
+    model = ExplainerTFM(model_path=resolve_model_path(args.model_path), device=args.device,
                          r2_threshold=None)
     explanations = get_all_explanations(model, df)
 
@@ -214,7 +214,7 @@ def main() -> None:
         )
 
     sns.set_theme(style="whitegrid", font="serif", font_scale=1.6)
-    for values, label in ((all_edit, "ExplainerPFN"), (random_edit, "Random")):
+    for values, label in ((all_edit, "ExplainerTFM"), (random_edit, "Random")):
         frame = pd.DataFrame(values, columns=n_edges).melt(
             var_name="# Edges", value_name="Edit Distance"
         )

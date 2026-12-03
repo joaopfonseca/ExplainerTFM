@@ -1,7 +1,7 @@
 """Base models and exact-SHAP ground truth of the expanded benchmark.
 
 For every (dataset, base-model family) pair of the frozen registry
-(``explainerpfn.datasets.ExpandedDatasets``) this script
+(``explainertfm.datasets.ExpandedDatasets``) this script
 
     1. splits the data with the benchmark rule (70/30, test set capped at 2,000 rows,
        ``random_state=42``),
@@ -10,7 +10,7 @@ For every (dataset, base-model family) pair of the frozen registry
 
 and stores one pickle per pair under ``<PICKLES_DIR>/ground_truth/<family>/``. The pickle
 has the schema of the existing ``results_across_datasets_<family>.pkl`` entries (without
-the ExplainerPFN / few-shot keys), so ``scripts/eval/benchmark_*.py`` can consume it.
+the ExplainerTFM / few-shot keys), so ``scripts/eval/benchmark_*.py`` can consume it.
 This is the only expensive, checkpoint-independent step; evaluation reuses the artifacts.
 
 SHAP method (``--shap-method``): ``exact`` (``shap.explainers.Exact``, the paper's ground
@@ -51,8 +51,8 @@ from _common import LOGS_DIR, PICKLES_DIR, add_repo_to_path  # noqa: E402
 
 add_repo_to_path()
 
-from explainerpfn.datasets import ExpandedDatasets  # noqa: E402
-from explainerpfn.datasets.processing import normalize_name  # noqa: E402
+from explainertfm.datasets import ExpandedDatasets  # noqa: E402
+from explainertfm.datasets.processing import normalize_name  # noqa: E402
 
 RANDOM_STATE = 42
 BACKGROUND_SAMPLES = 100  # shap's default for the Independent masker (as in notebook 8)

@@ -24,14 +24,14 @@ import pandas as pd
 
 
 PACKAGE_DIR = Path(__file__).resolve().parent
-DATA_HOME_ENV = "EXPLAINERPFN_DATA_HOME"
+DATA_HOME_ENV = "EXPLAINERTFM_DATA_HOME"
 
 
 def default_data_home() -> Path:
     """Where processed datasets and OpenML/UCI caches live.
 
-    Priority: ``$EXPLAINERPFN_DATA_HOME``, ``<repo>/data/expanded`` in a source checkout,
-    then ``~/explainerpfn_data/expanded``.
+    Priority: ``$EXPLAINERTFM_DATA_HOME``, ``<repo>/data/expanded`` in a source checkout,
+    then ``~/explainertfm_data/expanded``.
     """
     env = os.environ.get(DATA_HOME_ENV)
     if env:
@@ -39,7 +39,7 @@ def default_data_home() -> Path:
     repo = PACKAGE_DIR.parents[1]
     if (repo / "scripts").is_dir() and (repo / "data").is_dir():
         return repo / "data" / "expanded"
-    return Path.home() / "explainerpfn_data" / "expanded"
+    return Path.home() / "explainertfm_data" / "expanded"
 
 
 def resolve_data_home(data_home) -> Path:

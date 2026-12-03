@@ -21,7 +21,7 @@ from _common import (  # noqa: E402
 
 METHODS = [
     ("SHAP", "shap"),
-    ("ExplainerPFN", "explainerpfn"),
+    ("ExplainerTFM", "explainertfm"),
     ("TabPFN", "tabpfn_n10"),
     ("MLP", "mlp_n10"),
     ("RF", "rfr_n10"),

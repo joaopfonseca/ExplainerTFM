@@ -12,14 +12,14 @@ import pytest
 import torch
 from tabpfn.utils import _fix_dtypes, _get_ordinal_encoder
 
-from explainerpfn.model.encoders import normalize_data, torch_nanstd
+from explainertfm.model.encoders import normalize_data, torch_nanstd
 
-from explainerpfn.preprocessing import (
+from explainertfm.preprocessing import (
     EnsembleConfig,
     default_explanation_preprocessor_configs,
     strict_item_preprocessor_configs,
 )
-from explainerpfn.utils import process_text_na_dataframe
+from explainertfm.utils import process_text_na_dataframe
 
 
 def _rank(x: np.ndarray) -> np.ndarray:

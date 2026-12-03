@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from explainerpfn.datasets import ExpandedDatasets
-from explainerpfn.datasets import processing as reg
+from explainertfm.datasets import ExpandedDatasets
+from explainertfm.datasets import processing as reg
 
 _SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 

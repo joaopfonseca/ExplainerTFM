@@ -1,6 +1,6 @@
-"""Train ExplainerPFN on online exact-do-Shapley synthetic data.
+"""Train ExplainerTFM on online exact-do-Shapley synthetic data.
 
-Python port of ``notebooks/6-train-explainerpfn.ipynb``.
+Python port of ``notebooks/6-train-explainertfm.ipynb``.
 It keeps the notebook's training contract unchanged:
 
   * data is generated online by :class:`TrainingBatchIterator` (no pickle
@@ -25,15 +25,15 @@ On top of the notebook it adds:
 Usage::
 
     # Fresh run on one GPU
-    python scripts/train/train_explainerpfn.py --device cuda --num-epochs 100000
+    python scripts/train/train_explainertfm.py --device cuda --num-epochs 100000
 
     # Resume from a specific checkpoint
-    python scripts/train/train_explainerpfn.py --resume checkpoints/checkpoint_5000.pt
+    python scripts/train/train_explainertfm.py --resume checkpoints/checkpoint_5000.pt
 
     # Resume from the latest checkpoint in --save-dir (or start fresh)
-    python scripts/train/train_explainerpfn.py --auto-resume
+    python scripts/train/train_explainertfm.py --auto-resume
 
-The launched shell wrapper ``scripts/start_explainerpfn.sh`` sets up the
+The launched shell wrapper ``scripts/start_explainertfm.sh`` sets up the
 interpreter and sane cluster defaults; it is the recommended entry point.
 
 NOTE: retraining invalidates previously trained checkpoints.
@@ -54,16 +54,16 @@ from torch import optim
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from explainerpfn.base import ExplainerPFN  # noqa: E402
-from explainerpfn.model.attribution_head import (  # noqa: E402
+from explainertfm.base import ExplainerTFM  # noqa: E402
+from explainertfm.model.attribution_head import (  # noqa: E402
     bucket_means,
     efficiency_penalty,
 )
-from explainerpfn.train.synthetic_data import (  # noqa: E402
+from explainertfm.train.synthetic_data import (  # noqa: E402
     SyntheticDataGenerator,
     TrainingBatchIterator,
 )
-from explainerpfn.utils import _retry_io, find_latest_checkpoint  # noqa: E402
+from explainertfm.utils import _retry_io, find_latest_checkpoint  # noqa: E402
 
 try:  # tqdm is optional on minimal cluster images
     from tqdm.auto import tqdm
@@ -214,7 +214,7 @@ def load_checkpoint(path, xai, optimizer, device, logger):
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
-        description="Train ExplainerPFN on online exact-do-Shapley synthetic data.",
+        description="Train ExplainerTFM on online exact-do-Shapley synthetic data.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
 
@@ -527,7 +527,7 @@ def train(args, logger):
         "use_confidence": args.prior_confidence,
         "residual": args.residual,
     }
-    xai = ExplainerPFN(
+    xai = ExplainerTFM(
         fit_mode="low_memory",
         model_path=args.model_path,
         random_state=args.seed,
@@ -949,7 +949,7 @@ def main(argv=None):
     logger = _Logger(os.path.join(log_dir, "train.log"))
 
     logger("=" * 70)
-    logger(f"ExplainerPFN training | {time.strftime('%Y-%m-%d %H:%M:%S')}")
+    logger(f"ExplainerTFM training | {time.strftime('%Y-%m-%d %H:%M:%S')}")
     logger("=" * 70)
     logger("Arguments: " + json.dumps(vars(args), default=str, sort_keys=True))
 

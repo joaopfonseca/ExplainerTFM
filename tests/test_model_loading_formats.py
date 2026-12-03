@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from explainerpfn import model_loading
-from explainerpfn.model_loading import (
+from explainertfm import model_loading
+from explainertfm.model_loading import (
     _load_foundation_payload,
     _reconstitute_foundation_checkpoint,
     _resolve_foundation_reference,
@@ -25,7 +25,7 @@ def _reference_payload():
 
 
 def _trainer_payload(epoch=83000, model_path="/nonexistent/stock.ckp"):
-    """Trainer-format checkpoint as written by scripts/train/train_explainerpfn.py."""
+    """Trainer-format checkpoint as written by scripts/train/train_explainertfm.py."""
     return {
         "model_state_dict": {
             "encoder.weight": torch.zeros(3, 4),

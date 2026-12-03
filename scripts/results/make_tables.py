@@ -57,7 +57,7 @@ DATASET_ABBREV = {
 }
 
 METHOD_ORDER = [
-    "EPFN",
+    "ETFM",
     "MLP_n2",
     "MLP_n4",
     "MLP_n6",
@@ -76,7 +76,7 @@ METHOD_ORDER = [
 ]
 
 METHOD_LABELS = {
-    "EPFN": "EPFN",
+    "ETFM": "ETFM",
     "MLP_n2": "MLP",
     "MLP_n4": "MLP",
     "MLP_n6": "MLP",
@@ -95,7 +95,7 @@ METHOD_LABELS = {
 }
 
 N_SAMPLES = {
-    "EPFN": 0,
+    "ETFM": 0,
     "MLP_n2": 2,
     "MLP_n4": 4,
     "MLP_n6": 6,
@@ -115,7 +115,7 @@ N_SAMPLES = {
 
 
 # Table method label -> key in the result pickles.
-METHOD_KEYS = {"EPFN": "explainerpfn_statistical+additive"}
+METHOD_KEYS = {"ETFM": "explainertfm_statistical+additive"}
 for _predictor in ("mlp", "rfr", "tabpfn"):
     for _n in (2, 4, 6, 8, 10):
         METHOD_KEYS[f"{_predictor.upper()}_n{_n}"] = f"{_predictor}_n{_n}"

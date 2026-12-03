@@ -8,12 +8,12 @@ All experiments run from the repository root. Generated artifacts go to
 Every script that needs a trained model resolves it in this order:
 
 1. `--model-path PATH`
-2. `$EPFN_MODEL_PATH`
+2. `$ETFM_MODEL_PATH`
 3. the newest `checkpoints*/final_model.ckp` in the repository, falling back to
    `best_model.ckp` (both `checkpoints/...` and `checkpoints_v5/...` layouts
    are recognised)
 
-`epfn` is the reference model used by the paper.
+`etfm` is the reference model used by the paper.
 
 ## Layout
 
@@ -21,9 +21,9 @@ Every script that needs a trained model resolves it in this order:
 scripts/
 ├── _common.py            shared paths, model resolution, metric helpers
 ├── run_notebook.py       execute a notebook without Jupyter (cluster nodes)
-├── start_explainerpfn.sh canonical training entry point (wraps train/)
+├── start_explainertfm.sh canonical training entry point (wraps train/)
 ├── train/
-│   ├── train_explainerpfn.py
+│   ├── train_explainertfm.py
 │   └── validate_training_data.py
 ├── slurm/
 │   └── compute_ground_truth.SLURM
@@ -58,17 +58,17 @@ scripts/
 
     python scripts/run_notebook.py notebooks/8-analysis-across-datasets.ipynb
 
-Set `$EPFN_MODEL_PATH` when the checkpoint is not under the default
+Set `$ETFM_MODEL_PATH` when the checkpoint is not under the default
 `checkpoints*/final_model.ckp` location (e.g. `checkpoints_v5/` on the cluster).
 
 ## Datasets (`datasets/`)
 
-The expanded benchmark pool is frozen in `explainerpfn/datasets/registry.py` and
-loaded with `explainerpfn.datasets.ExpandedDatasets`. These scripts build and check it.
+The expanded benchmark pool is frozen in `explainertfm/datasets/registry.py` and
+loaded with `explainertfm.datasets.ExpandedDatasets`. These scripts build and check it.
 
 | Script | Purpose |
 | --- | --- |
-| `build_registry.py` | Rebuilds `explainerpfn/datasets/registry.py`, the processed-data cache (`data/expanded/`, git-ignored) and the reports. Reproduces the committed registry byte for byte. |
+| `build_registry.py` | Rebuilds `explainertfm/datasets/registry.py`, the processed-data cache (`data/expanded/`, git-ignored) and the reports. Reproduces the committed registry byte for byte. |
 | `report.py` | Called by `build_registry.py`; writes `datasets_summary.tex` (paper table) and `mapping_report.md` (bucket counts, imputed datasets, every skipped candidate with its reason). |
 | `legacy_gate.py` | Checks that the legacy datasets reproduce the arrays stored in the `results_across_datasets_*.pkl` files. |
 
@@ -76,12 +76,12 @@ loaded with `explainerpfn.datasets.ExpandedDatasets`. These scripts build and ch
 
 | Script | Purpose |
 | --- | --- |
-| `train_explainerpfn.py` | Trains the foundation model on online exact-SHAP synthetic data. Checkpoints (`checkpoint_*.pt`, `final_model.pt/.ckp`) and logs go to `--save-dir` / `--log-dir`. Use it directly for a fresh run, or with `--resume` / `--auto-resume`. |
+| `train_explainertfm.py` | Trains the foundation model on online exact-SHAP synthetic data. Checkpoints (`checkpoint_*.pt`, `final_model.pt/.ckp`) and logs go to `--save-dir` / `--log-dir`. Use it directly for a fresh run, or with `--resume` / `--auto-resume`. |
 | `validate_training_data.py` | Sanity-checks the synthetic data stream (feature counts, sizes, SHAP tiers, efficiency residuals) without training. |
 
-`start_explainerpfn.sh` is the recommended training entry point: it resolves the
+`start_explainertfm.sh` is the recommended training entry point: it resolves the
 repository root, sets cluster-friendly defaults and forwards every extra flag to
-`train_explainerpfn.py`.
+`train_explainertfm.py`.
 
 ## Evaluation (`eval/`)
 
@@ -111,10 +111,10 @@ These produce the tables and figures of the paper under
 | `dag_reconstruction.py` | notebook 8 (DAG cells) | DAG ground-truth/predicted and graph-edit-distance figures |
 | `compute_ground_truth.py` | expanded benchmark, ground truth | per (dataset, family) base model + SHAP ground-truth pickles in `pickles/ground_truth/<family>/` (sharded, resumable) |
 | `slurm/compute_ground_truth.SLURM` | expanded benchmark, ground truth | SLURM array (one task per dataset, CPU) running `compute_ground_truth.py` on corsa; setup steps in its header |
-| `slurm/evaluate_epfn.SLURM` | expanded benchmark, EPFN evaluation | SLURM array (one task per dataset, 1 GPU) running `benchmark_checkpoints.py` on the final checkpoint for the five families; predictions under `pickles/predictions/<family>/epfn/` |
+| `slurm/evaluate_etfm.SLURM` | expanded benchmark, ETFM evaluation | SLURM array (one task per dataset, 1 GPU) running `benchmark_checkpoints.py` on the final checkpoint for the five families; predictions under `pickles/predictions/<family>/etfm/` |
 | `slurm/evaluate_surrogates.SLURM` | expanded benchmark, surrogate evaluation | the same for `benchmark_surrogates.py` (`original` protocol, n = 2..10, seed 42); predictions under `pickles/predictions/<family>/surrogates/` |
 | `ground_truth_status.py` | expanded benchmark, ground truth | progress of the ground-truth run: finished pairs per family, errors, slowest pairs |
-| `expanded_metrics.py` | expanded benchmark, analysis | Pearson / Spearman / Jaccard per (family, dataset, method) with row-bootstrap CIs, dataset-level means with CIs and paired EPFN-vs-baseline comparisons, with `EPFN` = `ExplainerPFN(r2_threshold=0.9)` (applied offline to the stored predictions until the cluster passthrough run is wired in) and `EPFN (no passthrough)` / `EPFN (raw)` as ablations; Thoracic Surgery excluded (`EXCLUDED`) -> `csv/expanded_{per_dataset,summary,paired}.csv` |
+| `expanded_metrics.py` | expanded benchmark, analysis | Pearson / Spearman / Jaccard per (family, dataset, method) with row-bootstrap CIs, dataset-level means with CIs and paired ETFM-vs-baseline comparisons, with `ETFM` = `ExplainerTFM(r2_threshold=0.9)` (applied offline to the stored predictions until the cluster passthrough run is wired in) and `ETFM (no passthrough)` / `ETFM (raw)` as ablations; Thoracic Surgery excluded (`EXCLUDED`) -> `csv/expanded_{per_dataset,summary,paired}.csv` |
 | `make_expanded_tables.py` | expanded benchmark, analysis | LaTeX tables (`expanded_main*.tex` families x feature buckets x baselines, by family, paired, per dataset) from those CSVs -> `tables/expanded_*.tex` |
 | `make_datasets_table.py` | expanded benchmark, analysis | `tables/datasets_summary.tex`: the 46 registry datasets by feature bucket (n, d, classes, majority/minority counts, imbalance ratio, test rows); marks the excluded and the median-imputed datasets. Replaces the legacy 11-dataset table written by notebook 8 |
 | `base_model_families.py` | `notebooks/11-*.ipynb` (removed) | results pickles/tables/figures for the additional base-model families |
@@ -130,9 +130,9 @@ consumed by `efficiency_residuals.py`.
 
 ## Canonical order
 
-1. Train a checkpoint: `scripts/start_explainerpfn.sh` (cluster).
+1. Train a checkpoint: `scripts/start_explainertfm.sh` (cluster).
 2. Collect the cross-dataset results: `notebooks/8-analysis-across-datasets.ipynb`
-   (with `EPFN_MODEL_PATH` pointing at the checkpoint).
+   (with `ETFM_MODEL_PATH` pointing at the checkpoint).
 3. Confidence intervals and tables:
    `python scripts/results/bootstrap_cis.py` then
    `python scripts/results/make_tables.py`.

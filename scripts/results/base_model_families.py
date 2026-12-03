@@ -1,6 +1,6 @@
 """Broadened evaluation-time base-model families.
 
-Runs the frozen ExplainerPFN against SHAP ground truth computed from base-model
+Runs the frozen ExplainerTFM against SHAP ground truth computed from base-model
 families other than the RF and MLP used in the main tables, to test that the
 learned prior is not locked to a single supervision family:
 
@@ -22,7 +22,7 @@ Outputs go to ``notebooks/paper_results/``:
     tables/results_{corr,spearman,jaccard}_across_datasets_<base_model>.tex
     tables/base_model_families_cross_family_table.tex
     csv/base_model_families_per_base_model.csv
-    figures/base_model_families_epfn_vs_shap_<base_model>.pdf
+    figures/base_model_families_etfm_vs_shap_<base_model>.pdf
 """
 import sys
 import time
@@ -66,7 +66,7 @@ add_repo_to_path()
 from mlresearch.datasets import BinaryDatasets, ContinuousCategoricalDatasets  # noqa: E402
 from tabpfn import TabPFNRegressor  # noqa: E402
 
-from explainerpfn.base import ExplainerPFN  # noqa: E402
+from explainertfm.base import ExplainerTFM  # noqa: E402
 from make_tables import (
     generate_table, df_to_latex,
     DATASET_ORDER, DATASET_ABBREV, METHOD_ORDER, METHOD_LABELS, N_SAMPLES,
@@ -81,7 +81,7 @@ MAX_FEATURES = 15
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # method_label -> key in the results pickle (matches bootstrap_cis.py).
-METHODS = {"EPFN": "explainerpfn_statistical+additive", "EPFN (raw)": "explainerpfn"}
+METHODS = {"ETFM": "explainertfm_statistical+additive", "ETFM (raw)": "explainertfm"}
 for predictor in ["mlp", "rfr", "tabpfn"]:
     for n in [2, 4, 6, 8, 10]:
         METHODS[f"{predictor.upper()}_n{n}"] = f"{predictor}_n{n}"
@@ -251,9 +251,9 @@ def run_experiments_across_datasets(datasets, model_path, base_model,
         results[dataset_name]["shap"] = shap_values_test
         results[dataset_name]["shap_time"] = time.time() - t0
 
-        # ExplainerPFN (frozen, model-agnostic — consumes only X, y_scores)
+        # ExplainerTFM (frozen, model-agnostic — consumes only X, y_scores)
         t0 = time.time()
-        xai = ExplainerPFN(
+        xai = ExplainerTFM(
             model_path=model_path,
             random_state=random_state,
             device=device,
@@ -263,11 +263,11 @@ def run_experiments_across_datasets(datasets, model_path, base_model,
         xai.fit(np.concatenate([X_train, X_test], axis=0),
                 np.concatenate([y_train_scores, y_test_scores], axis=0))
         exp_pfn_values = xai.predict(X_test, y_test_scores)
-        results[dataset_name]["explainerpfn_time"] = time.time() - t0
-        results[dataset_name]["explainerpfn"] = exp_pfn_values / np.sqrt(X.shape[1])
-        results[dataset_name]["explainerpfn_statistical+additive"] = xai.apply_correction(
+        results[dataset_name]["explainertfm_time"] = time.time() - t0
+        results[dataset_name]["explainertfm"] = exp_pfn_values / np.sqrt(X.shape[1])
+        results[dataset_name]["explainertfm_statistical+additive"] = xai.apply_correction(
             y_test_scores, exp_pfn_values, kind=["statistical", "additive"])
-        results[dataset_name]["explainerpfn_additive"] = xai.apply_correction(
+        results[dataset_name]["explainertfm_additive"] = xai.apply_correction(
             y_test_scores, exp_pfn_values - exp_pfn_values.mean(axis=0), kind=["additive"])
 
         # Few-shot surrogates (15 keys, schema-identical to existing pkls)
@@ -347,13 +347,13 @@ def run_base_model(label, base_model, datasets):
 
 
 def build_metrics_df(all_results):
-    """Per-dataset Pearson/Spearman/Jaccard for EPFN (full pipeline) vs SHAP,
+    """Per-dataset Pearson/Spearman/Jaccard for ETFM (full pipeline) vs SHAP,
     plus bootstrap CIs. Returns a long-format DataFrame."""
     rows = []
     for base_label, results in all_results.items():
         for ds_name, data in tqdm(results.items(), desc=f"metrics {base_label}"):
             shap_arr = data["shap"]
-            pred = data["explainerpfn_statistical+additive"]
+            pred = data["explainertfm_statistical+additive"]
             pear, spear, jac = dataset_metrics(shap_arr, pred)
             pci = bootstrap_correlation_ci(shap_arr, pred, N_BOOTSTRAP, RANDOM_STATE, "pearson", CI_LEVEL)
             sci = bootstrap_correlation_ci(shap_arr, pred, N_BOOTSTRAP, RANDOM_STATE, "spearman", CI_LEVEL)
@@ -367,7 +367,7 @@ def build_metrics_df(all_results):
 
 
 def build_all_methods_cis(all_results):
-    """Bootstrap CIs for ALL 16 methods (EPFN + 15 few-shot) per base model,
+    """Bootstrap CIs for ALL 16 methods (ETFM + 15 few-shot) per base model,
     matching the schema bootstrap_cis.py produces so that
     ``make_tables.generate_table()`` can consume it directly:
         base_model, dataset, method, pearson_mean/lower/upper/std,
@@ -546,23 +546,23 @@ def cross_family_table(df_metrics):
     return pd.DataFrame(rows)
 
 
-def scatter_epfn_vs_shap(results, label):
-    """One scatter PDF per base model: EPFN (full pipeline) vs SHAP, pooled across datasets."""
-    all_shap, all_epfn = [], []
+def scatter_etfm_vs_shap(results, label):
+    """One scatter PDF per base model: ETFM (full pipeline) vs SHAP, pooled across datasets."""
+    all_shap, all_etfm = [], []
     for ds, data in results.items():
         all_shap.append(data["shap"].ravel())
-        all_epfn.append(data["explainerpfn_statistical+additive"].ravel())
+        all_etfm.append(data["explainertfm_statistical+additive"].ravel())
     s = np.concatenate(all_shap)
-    e = np.concatenate(all_epfn)
+    e = np.concatenate(all_etfm)
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.scatter(s, e, s=1, alpha=0.2)
     lim = max(abs(s).max(), abs(e).max()) * 1.05
     ax.plot([-lim, lim], [-lim, lim], "r--", lw=1)
     ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim)
-    ax.set_xlabel("SHAP value"); ax.set_ylabel("ExplainerPFN (full pipeline)")
-    ax.set_title(f"EPFN vs SHAP -- {label} (pooled, n={s.size})")
+    ax.set_xlabel("SHAP value"); ax.set_ylabel("ExplainerTFM (full pipeline)")
+    ax.set_title(f"ETFM vs SHAP -- {label} (pooled, n={s.size})")
     plt.tight_layout()
-    out = FIGURES_DIR / f"base_model_families_epfn_vs_shap_{label}.pdf"
+    out = FIGURES_DIR / f"base_model_families_etfm_vs_shap_{label}.pdf"
     plt.savefig(out); plt.close(fig)
     print(f"Saved {out}")
 
@@ -601,7 +601,7 @@ def main():
                 continue
             res = run_base_model(label, BASE_MODELS[label], datasets)
             all_results[label] = res
-            scatter_epfn_vs_shap(res, label)
+            scatter_etfm_vs_shap(res, label)
 
     print("\nComputing metrics...")
     df_metrics = build_metrics_df(all_results)
@@ -620,13 +620,13 @@ def main():
         spearman_mean=("spearman", "mean"),
         jaccard_mean=("jaccard", "mean"),
     ).round(3)
-    print("\nPer-base-model means (EPFN full pipeline vs SHAP):")
+    print("\nPer-base-model means (ETFM full pipeline vs SHAP):")
     print(summary.to_string())
 
     # ---- Paper-style per-base-model tables (Pearson/Spearman compact + with-CI,
     #      Jaccard compact) for the new base models, matching the existing
     #      results_corr_across_datasets_<model>.tex convention. ----
-    print("\nComputing bootstrap CIs for all 16 methods (EPFN + few-shot)...")
+    print("\nComputing bootstrap CIs for all 16 methods (ETFM + few-shot)...")
     df_cis = build_all_methods_cis(all_results)
     df_cis.to_csv(CSV_DIR / "base_model_families_bootstrap_cis.csv", index=False)
     df_cis.to_pickle(PICKLES_DIR / "base_model_families_bootstrap_cis.pkl")

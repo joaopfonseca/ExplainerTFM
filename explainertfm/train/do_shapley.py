@@ -12,7 +12,7 @@ upstream:
   more than 15 root features raises ``ValueError``. This copy supports the
   exact-label regimes only (d <= 15): closed-form, coalition enumeration, and
   the irreducible-sets algorithm. Introducing MC labels at d > 15 is
-  DiffusionExplainerPFN's scaling contribution, not ExplainerPFN's;
+  DiffusionExplainerPFN's scaling contribution, not ExplainerTFM's;
 - a couple of dead local bindings (an unused import, ``node_to_idx``,
   ``device``) were dropped to keep the project lint-clean. No behavioral
   change.
@@ -25,14 +25,14 @@ estimator.
 
 ``DoShapley`` computes exact do-Shapley values for the root features of a
 DAG-generated synthetic dataset, using the strategy originally embedded in
-:class:`~explainerpfn.train.dag_generators.DAGGenerator`:
+:class:`~explainertfm.train.dag_generators.DAGGenerator`:
 
 1. Linear DAGs -> closed-form path weights (Tier 1).
 2. Nonlinear DAGs -> coalition enumeration (d <= 10) or the irreducible-sets
    algorithm (10 < d <= 15) (Tier 2, Witter et al., 2026).
 
 The GPU path batches ``v(S)`` evaluations via
-:mod:`explainerpfn.train.dag_value_torch`.
+:mod:`explainertfm.train.dag_value_torch`.
 
 Data generation and attribution are decoupled: the computer receives the RNG,
 the per-dataset root marginals, the observed-roots buffer, the root-value
@@ -102,7 +102,7 @@ class DoShapley:
     ):
         if shap_method == "monte_carlo":
             raise ValueError(
-                "shap_method='monte_carlo' is not supported in ExplainerPFN: "
+                "shap_method='monte_carlo' is not supported in ExplainerTFM: "
                 "training labels must use exact Shapley formulas (d <= 15). "
                 "Permutation-MC labels at d > 15 are DiffusionExplainerPFN's "
                 "scaling mechanism."
@@ -1236,12 +1236,12 @@ class DoShapley:
             ).astype(np.float32)
             tier = "irreducible_sets"
         else:
-            # Everything else is out of scope for ExplainerPFN: either an
+            # Everything else is out of scope for ExplainerTFM: either an
             # unknown ``shap_method`` or a dataset beyond the exact-label
             # feature budget (d > 15, which upstream routed to Monte Carlo).
             raise ValueError(
                 f"Unsupported SHAP configuration (shap_method={self.shap_method!r}, "
-                f"n_features={n_features}, all_linear={all_linear}). ExplainerPFN "
+                f"n_features={n_features}, all_linear={all_linear}). ExplainerTFM "
                 "training labels must use exact Shapley formulas with d <= 15; "
                 "permutation-MC labels at d > 15 are DiffusionExplainerPFN's "
                 "scaling mechanism."
@@ -1251,7 +1251,7 @@ class DoShapley:
         # Useful for understanding where the wall-time is going and
         # whether the GPU dispatch is firing. Logged at DEBUG level
         # (off by default). Enable in your own scripts with:
-        #     logging.getLogger("explainerpfn.train.do_shapley").setLevel(logging.DEBUG)
+        #     logging.getLogger("explainertfm.train.do_shapley").setLevel(logging.DEBUG)
         # or globally with:
         #     logging.basicConfig(level=logging.DEBUG)
         if self.use_torch_shap and self.shap_device.type == "cuda" and torch.cuda.is_available():

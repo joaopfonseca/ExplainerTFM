@@ -1,4 +1,4 @@
-"""Utility helpers for ExplainerPFN.
+"""Utility helpers for ExplainerTFM.
 
 Includes the explanation-correction functions, plus the training-time
 checkpoint I/O helpers (``_retry_io``, ``find_latest_checkpoint``) that make

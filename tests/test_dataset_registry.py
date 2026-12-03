@@ -1,6 +1,6 @@
 """Offline tests for the expanded-benchmark datasets.
 
-``explainerpfn.datasets`` (loader, processing helpers) is imported directly; the curation
+``explainertfm.datasets`` (loader, processing helpers) is imported directly; the curation
 code lives in ``scripts/datasets/build_registry.py`` and is loaded by path.
 """
 import importlib.util
@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from explainerpfn.datasets import ExpandedDatasets  # noqa: E402
-from explainerpfn.datasets import processing as reg  # noqa: E402
+from explainertfm.datasets import ExpandedDatasets  # noqa: E402
+from explainertfm.datasets import processing as reg  # noqa: E402
 
 _SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 

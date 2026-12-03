@@ -1,6 +1,6 @@
 """Third-party (black-box) case study.
 
-Applies the frozen ExplainerPFN to a breast-cancer classifier we did not
+Applies the frozen ExplainerTFM to a breast-cancer classifier we did not
 train, downloaded from HuggingFace
 (DeepNeural/breast_cancer_classifier_model_v1). The model is a
 Pipeline(ColumnTransformer + RFE + LogisticRegression) trained by a third
@@ -8,18 +8,18 @@ party on the UCI Wisconsin Breast Cancer dataset (30 features). RFE selects
 6 features internally; the final LogisticRegression operates on those 6.
 
 We extract the 6 RFE-selected features and the model's probability scores,
-then feed only (X_selected, y_hat) to ExplainerPFN -- it never queries the
+then feed only (X_selected, y_hat) to ExplainerTFM -- it never queries the
 model.
 
 Two framings:
 
-* Pure black-box: feed only (X, y_hat) to ExplainerPFN; validate with
+* Pure black-box: feed only (X, y_hat) to ExplainerTFM; validate with
   model-free checks -- feature-prediction mutual information, domain-knowledge
   ranking (concave points and area are dominant malignancy predictors), and
   stability across background samples.
 * Blinded protocol: we *do* have the model, so we also compute SHAP via
   ``shap.explainers.Exact`` on the LogisticRegression and compare it with the
-  ExplainerPFN attributions (Pearson/Spearman/Jaccard).
+  ExplainerTFM attributions (Pearson/Spearman/Jaccard).
 
 Outputs go to ``notebooks/paper_results/``:
     pickles/black_box_case_study_results.pkl
@@ -58,7 +58,7 @@ from _common import (  # noqa: E402
 
 add_repo_to_path()
 
-from explainerpfn.base import ExplainerPFN  # noqa: E402
+from explainertfm.base import ExplainerTFM  # noqa: E402
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 RANDOM_STATE = 42
@@ -176,16 +176,16 @@ def main():
     feature_names = selected_features
     print(f"\nSplit: train={X_train.shape[0]}, test={X_test.shape[0]}")
 
-    # ---- ExplainerPFN (frozen, zero-shot) ----
-    print("\nRunning ExplainerPFN (zero-shot on (X, y_hat))...")
-    xai = ExplainerPFN(model_path=model_path, random_state=RANDOM_STATE, device=DEVICE,
+    # ---- ExplainerTFM (frozen, zero-shot) ----
+    print("\nRunning ExplainerTFM (zero-shot on (X, y_hat))...")
+    xai = ExplainerTFM(model_path=model_path, random_state=RANDOM_STATE, device=DEVICE,
                          r2_threshold=None)
     xai.fit(np.concatenate([X_train, X_test], axis=0),
             np.concatenate([y_train_scores, y_test_scores], axis=0))
-    epfn_raw = xai.predict(X_test, y_test_scores)
-    epfn_full = xai.apply_correction(y_test_scores, epfn_raw,
+    etfm_raw = xai.predict(X_test, y_test_scores)
+    etfm_full = xai.apply_correction(y_test_scores, etfm_raw,
                                      kind=["statistical", "additive"])
-    print(f"  EPFN attributions shape: {epfn_full.shape}")
+    print(f"  ETFM attributions shape: {etfm_full.shape}")
 
     # ---- SHAP ground truth (blinded protocol) ----
     print("\nComputing SHAP via Exact explainer on LogisticRegression (blinded)...")
@@ -194,19 +194,19 @@ def main():
     print(f"  SHAP values shape: {shap_values.shape}")
 
     # ---- Blinded comparison metrics ----
-    pearson = float(np.corrcoef(epfn_full.ravel(), shap_values.ravel())[0, 1])
-    spearman = float(spearmanr(epfn_full.ravel(), shap_values.ravel())[0])
+    pearson = float(np.corrcoef(etfm_full.ravel(), shap_values.ravel())[0, 1])
+    spearman = float(spearmanr(etfm_full.ravel(), shap_values.ravel())[0])
     k = max(1, int(len(feature_names) / 3))
     jaccard = float(np.mean(top_k_jaccard_similarity(
-        np.abs(epfn_full), np.abs(shap_values), k)))
-    print("\nBlinded comparison (EPFN full pipeline vs SHAP):")
+        np.abs(etfm_full), np.abs(shap_values), k)))
+    print("\nBlinded comparison (ETFM full pipeline vs SHAP):")
     print(f"  Pearson:  {pearson:.4f}")
     print(f"  Spearman: {spearman:.4f}")
     print(f"  Jaccard (top-{k}): {jaccard:.4f}")
 
     # ---- Per-instance correlations ----
-    inst_corr = per_instance_pearson(shap_values, epfn_full)
-    inst_sign = per_instance_sign_agreement(shap_values, epfn_full)
+    inst_corr = per_instance_pearson(shap_values, etfm_full)
+    inst_sign = per_instance_sign_agreement(shap_values, etfm_full)
     print(f"\nPer-instance: mean Pearson={inst_corr.mean():.3f}, "
           f"mean sign-agreement={inst_sign.mean():.3f}")
 
@@ -219,25 +219,25 @@ def main():
     mi_ranked_names = [feature_names[i] for i in mi_ranking]
     print(f"  MI feature ranking: {mi_ranked_names}")
 
-    epfn_importance = np.mean(np.abs(epfn_full), axis=0)
-    epfn_ranking = np.argsort(-epfn_importance)
-    epfn_ranked_names = [feature_names[i] for i in epfn_ranking]
-    print(f"  EPFN feature ranking: {epfn_ranked_names}")
+    etfm_importance = np.mean(np.abs(etfm_full), axis=0)
+    etfm_ranking = np.argsort(-etfm_importance)
+    etfm_ranked_names = [feature_names[i] for i in etfm_ranking]
+    print(f"  ETFM feature ranking: {etfm_ranked_names}")
 
     mi_ranks = np.argsort(np.argsort(-mi))
-    epfn_ranks = np.argsort(np.argsort(-epfn_importance))
-    mi_epfn_spearman = float(spearmanr(mi_ranks, epfn_ranks)[0])
-    print(f"  MI vs EPFN rank Spearman: {mi_epfn_spearman:.3f}")
+    etfm_ranks = np.argsort(np.argsort(-etfm_importance))
+    mi_etfm_spearman = float(spearmanr(mi_ranks, etfm_ranks)[0])
+    print(f"  MI vs ETFM rank Spearman: {mi_etfm_spearman:.3f}")
 
     # 2. Domain-knowledge check (only for selected features)
     domain_rank_map = {name: i for i, name in enumerate(DOMAIN_RANKING)}
-    epfn_domain_ranks = []
-    for fn in epfn_ranked_names:
-        epfn_domain_ranks.append(domain_rank_map.get(fn, len(DOMAIN_RANKING)))
+    etfm_domain_ranks = []
+    for fn in etfm_ranked_names:
+        etfm_domain_ranks.append(domain_rank_map.get(fn, len(DOMAIN_RANKING)))
     domain_spearman = float(spearmanr(
-        epfn_domain_ranks, list(range(len(epfn_domain_ranks))))[0])
-    print(f"  EPFN vs domain-knowledge rank Spearman: {domain_spearman:.3f}")
-    print(f"  EPFN actual:     {epfn_ranked_names}")
+        etfm_domain_ranks, list(range(len(etfm_domain_ranks))))[0])
+    print(f"  ETFM vs domain-knowledge rank Spearman: {domain_spearman:.3f}")
+    print(f"  ETFM actual:     {etfm_ranked_names}")
     print(f"  Domain top-10:   {DOMAIN_RANKING}")
 
     # 3. Stability across background subsamples and seeds
@@ -250,7 +250,7 @@ def main():
         X_bg = X_train[bg_idx]
         y_bg = y_train_scores[bg_idx]
         for seed in [42, 123, 777]:
-            xai_s = ExplainerPFN(model_path=model_path, random_state=seed, device=DEVICE,
+            xai_s = ExplainerTFM(model_path=model_path, random_state=seed, device=DEVICE,
                          r2_threshold=None)
             xai_s.fit(np.concatenate([X_bg, X_test]),
                       np.concatenate([y_bg, y_test_scores]))
@@ -272,12 +272,12 @@ def main():
     # ---- Save results ----
     results = {
         "X_test": X_test, "y_test": y_test, "y_test_scores": y_test_scores,
-        "shap": shap_values, "epfn_full": epfn_full, "epfn_raw": epfn_raw,
+        "shap": shap_values, "etfm_full": etfm_full, "etfm_raw": etfm_raw,
         "feature_names": feature_names,
         "pearson": pearson, "spearman": spearman, "jaccard": jaccard,
         "inst_corr": inst_corr, "inst_sign": inst_sign,
-        "mi": mi, "mi_ranking": mi_ranking, "epfn_ranking": epfn_ranking,
-        "mi_epfn_spearman": mi_epfn_spearman,
+        "mi": mi, "mi_ranking": mi_ranking, "etfm_ranking": etfm_ranking,
+        "mi_etfm_spearman": mi_etfm_spearman,
         "domain_spearman": domain_spearman,
         "stability_corrs": stab_corrs,
         "model_type": "Pipeline(ColumnTransformer + RFE + LogisticRegression)",
@@ -292,7 +292,7 @@ def main():
     df_csv["y_score"] = y_test_scores
     for j, fn in enumerate(feature_names):
         df_csv[f"shap_{fn}"] = shap_values[:, j]
-        df_csv[f"epfn_{fn}"] = epfn_full[:, j]
+        df_csv[f"etfm_{fn}"] = etfm_full[:, j]
     df_csv["inst_pearson"] = inst_corr
     df_csv["inst_sign_agreement"] = inst_sign
     df_csv.to_csv(CSV_DIR / "black_box_case_study.csv", index=False)
@@ -300,16 +300,16 @@ def main():
 
     # ---- LaTeX summary table ----
     caption = (
-        "Black-box case study: ExplainerPFN applied to a third-party breast cancer "
+        "Black-box case study: ExplainerTFM applied to a third-party breast cancer "
         "model (DeepNeural/breast\\_cancer\\_classifier\\_model\\_v1, "
         "HuggingFace) on the UCI Wisconsin Breast Cancer dataset. The model is "
         "a \\texttt{Pipeline(ColumnTransformer + RFE + LogisticRegression)} "
         "trained by a third party on 30 features; RFE internally selects 6 "
-        "features. ExplainerPFN uses only the 6 selected features and logged "
+        "features. ExplainerTFM uses only the 6 selected features and logged "
         "$\\hat y$; it never queries the model. \\textbf{Blinded comparison}: "
         "SHAP via \\texttt{shap.explainers.Exact} on the LogisticRegression "
-        "(computed post-hoc, not used by EPFN). \\textbf{Model-free validation}: "
-        "mutual information ranking vs EPFN ranking (Spearman), and EPFN ranking "
+        "(computed post-hoc, not used by ETFM). \\textbf{Model-free validation}: "
+        "mutual information ranking vs ETFM ranking (Spearman), and ETFM ranking "
         "vs domain-knowledge ranking (Spearman). \\textbf{Stability}: mean "
         "pairwise rank Spearman across 15 background/seed combinations."
     )
@@ -319,13 +319,13 @@ def main():
         "\\label{tab:black_box_case_study}\n"
         "\\begin{tabular}{lc}\n\\toprule\n"
         "Metric & Value \\\\\n\\midrule\n"
-        f"Blinded Pearson (EPFN vs SHAP) & {pearson:.3f} \\\\\n"
-        f"Blinded Spearman (EPFN vs SHAP) & {spearman:.3f} \\\\\n"
+        f"Blinded Pearson (ETFM vs SHAP) & {pearson:.3f} \\\\\n"
+        f"Blinded Spearman (ETFM vs SHAP) & {spearman:.3f} \\\\\n"
         f"Blinded Jaccard (top-{k}) & {jaccard:.3f} \\\\\n"
         f"Per-instance Pearson (mean) & {inst_corr.mean():.3f} \\\\\n"
         f"Per-instance sign agreement (mean) & {inst_sign.mean():.3f} \\\\\n"
-        f"MI vs EPFN ranking (Spearman) & {mi_epfn_spearman:.3f} \\\\\n"
-        f"EPFN vs domain knowledge (Spearman) & {domain_spearman:.3f} \\\\\n"
+        f"MI vs ETFM ranking (Spearman) & {mi_etfm_spearman:.3f} \\\\\n"
+        f"ETFM vs domain knowledge (Spearman) & {domain_spearman:.3f} \\\\\n"
         f"Stability (mean pairwise rank Spearman) & {stab_corrs.mean():.3f} \\\\\n"
         "\\bottomrule\n\\end{tabular}\n\\end{table}\n"
     )
@@ -338,18 +338,18 @@ def main():
     fig, ax = plt.subplots(figsize=(6, 6))
     colors = plt.cm.tab10(np.linspace(0, 1, len(feature_names)))
     for j, fn in enumerate(feature_names):
-        ax.scatter(shap_values[:, j], epfn_full[:, j], s=10, alpha=0.4,
+        ax.scatter(shap_values[:, j], etfm_full[:, j], s=10, alpha=0.4,
                    color=colors[j], label=fn)
-    lim = max(np.abs(shap_values).max(), np.abs(epfn_full).max()) * 1.05
+    lim = max(np.abs(shap_values).max(), np.abs(etfm_full).max()) * 1.05
     ax.plot([-lim, lim], [-lim, lim], "k--", lw=0.8, alpha=0.5)
     ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim)
-    ax.set_xlabel("SHAP value"); ax.set_ylabel("ExplainerPFN attribution")
-    ax.set_title("EPFN vs SHAP (breast cancer, third-party LogReg)")
+    ax.set_xlabel("SHAP value"); ax.set_ylabel("ExplainerTFM attribution")
+    ax.set_title("ETFM vs SHAP (breast cancer, third-party LogReg)")
     ax.legend(fontsize=8, loc="upper left")
     plt.tight_layout()
-    plt.savefig(FIGURES_DIR / "black_box_case_study_shap_vs_epfn_scatter.pdf")
+    plt.savefig(FIGURES_DIR / "black_box_case_study_shap_vs_etfm_scatter.pdf")
     plt.close(fig)
-    print(f"Saved {FIGURES_DIR / 'black_box_case_study_shap_vs_epfn_scatter.pdf'}")
+    print(f"Saved {FIGURES_DIR / 'black_box_case_study_shap_vs_etfm_scatter.pdf'}")
 
     # Fig 2: waterfalls
     high_idx = int(np.argmax(inst_corr))
@@ -359,10 +359,10 @@ def main():
         ("low", low_idx, "black_box_case_study_waterfall_low_agreement.pdf"),
     ]:
         sv = shap_values[idx]
-        ev = epfn_full[idx]
+        ev = etfm_full[idx]
         order = np.argsort(-np.mean(np.abs(np.column_stack([sv, ev])), axis=1))
         fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharey=True)
-        for ax_i, (vals, title) in enumerate([(sv, "SHAP"), (ev, "ExplainerPFN")]):
+        for ax_i, (vals, title) in enumerate([(sv, "SHAP"), (ev, "ExplainerTFM")]):
             colors_h = ["#d62728" if v < 0 else "#1f77b4" for v in vals[order]]
             axes[ax_i].barh(range(len(order))[::-1], vals[order], color=colors_h)
             axes[ax_i].set_yticks(range(len(order))[::-1])
@@ -382,7 +382,7 @@ def main():
     def norm(v):
         v = np.asarray(v, float)
         return v / v.max() if v.max() > 0 else v
-    ax.bar(x_pos - width, norm(epfn_importance), width, label="EPFN (mean |attr|)")
+    ax.bar(x_pos - width, norm(etfm_importance), width, label="ETFM (mean |attr|)")
     ax.bar(x_pos, norm(mi), width, label="Mutual Information")
     domain_imp = np.array([len(feature_names) - domain_rank_map.get(fn, len(DOMAIN_RANKING))
                            for fn in feature_names], float)
@@ -390,7 +390,7 @@ def main():
     ax.set_xticks(x_pos)
     ax.set_xticklabels(feature_names, rotation=30, ha="right")
     ax.set_ylabel("Normalized importance")
-    ax.set_title("Feature importance: EPFN vs MI vs domain knowledge")
+    ax.set_title("Feature importance: ETFM vs MI vs domain knowledge")
     ax.legend()
     plt.tight_layout()
     plt.savefig(FIGURES_DIR / "black_box_case_study_feature_importance_domain_check.pdf")
@@ -402,7 +402,7 @@ def main():
     ax.hist(inst_corr, bins=25, edgecolor="black", alpha=0.7, color="#1f77b4")
     ax.axvline(inst_corr.mean(), color="red", ls="--", lw=1.5,
                label=f"mean={inst_corr.mean():.3f}")
-    ax.set_xlabel("Per-instance Pearson (EPFN vs SHAP)")
+    ax.set_xlabel("Per-instance Pearson (ETFM vs SHAP)")
     ax.set_ylabel("Count")
     ax.set_title("Per-instance correlation distribution")
     ax.legend()
@@ -418,16 +418,16 @@ def main():
     print(f"Third-party model: {HF_REPO}")
     print("Model type: Pipeline(ColumnTransformer + RFE + LogisticRegression)")
     print("Dataset: UCI Wisconsin Breast Cancer (569 rows, 30 features → 6 selected)")
-    print("\nBlinded comparison (EPFN vs SHAP):")
+    print("\nBlinded comparison (ETFM vs SHAP):")
     print(f"  Pearson:  {pearson:.4f}")
     print(f"  Spearman: {spearman:.4f}")
     print(f"  Jaccard:  {jaccard:.4f}")
     print("\nModel-free validation:")
-    print(f"  MI vs EPFN ranking:   {mi_epfn_spearman:.4f}")
-    print(f"  EPFN vs domain know:  {domain_spearman:.4f}")
+    print(f"  MI vs ETFM ranking:   {mi_etfm_spearman:.4f}")
+    print(f"  ETFM vs domain know:  {domain_spearman:.4f}")
     print(f"  Stability (mean):     {stab_corrs.mean():.4f}")
     print("\nFeature rankings:")
-    print(f"  EPFN:      {epfn_ranked_names}")
+    print(f"  ETFM:      {etfm_ranked_names}")
     print(f"  MI:        {mi_ranked_names}")
 
 

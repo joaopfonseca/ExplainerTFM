@@ -7,10 +7,10 @@ import pytest
 import torch
 from tabpfn.model.bar_distribution import FullSupportBarDistribution
 
-import explainerpfn.base as base_mod
-from explainerpfn.base import ExplainerPFN
-from explainerpfn.model.attribution_head import AttributionHead
-from explainerpfn.train.synthetic_data import _permute_columns
+import explainertfm.base as base_mod
+from explainertfm.base import ExplainerTFM
+from explainertfm.model.attribution_head import AttributionHead
+from explainertfm.train.synthetic_data import _permute_columns
 
 
 @dataclass
@@ -118,7 +118,7 @@ def test_load_attribution_head_restores_task_mode(tmp_path):
         path,
     )
 
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai.config_ = _FakeConfig(8)
     xai.bardist_ = FullSupportBarDistribution(torch.linspace(-3.0, 3.0, 513))
     xai.device_ = torch.device("cpu")
@@ -129,7 +129,7 @@ def test_load_attribution_head_restores_task_mode(tmp_path):
 
 
 def test_save_foundation_model_records_task_mode(tmp_path):
-    xai = ExplainerPFN(task_mode="single-pass")
+    xai = ExplainerTFM(task_mode="single-pass")
     xai.model_ = _FakeModel(8)
     xai.config_ = _FakeConfig(8)
     xai.head_ = _scalar_head()
@@ -146,7 +146,7 @@ def test_save_foundation_model_records_task_mode(tmp_path):
 
 
 def _prepared_single_pass(monkeypatch, emb_dim=8, n_features=3):
-    xai = ExplainerPFN(task_mode="single-pass")
+    xai = ExplainerTFM(task_mode="single-pass")
     xai.head_ = _scalar_head(emb_dim=emb_dim, max_features=15)
     xai.device_ = torch.device("cpu")
     xai.use_autocast_ = False
@@ -265,7 +265,7 @@ def test_linear_prior_matches_ols_and_is_permutation_aligned():
     X = rng.normal(size=(40, 5))
     y = 3.0 * X[:, 0] - 2.0 * X[:, 1] + 0.5 * X[:, 4] + 1.0
 
-    xai = ExplainerPFN(task_mode="single-pass", use_linear_prior=True)
+    xai = ExplainerTFM(task_mode="single-pass", use_linear_prior=True)
     xai._fit_linear_prior(X, y)
     np.testing.assert_allclose(
         xai.linear_prior_coef_[[0, 1, 4]], [3.0, -2.0, 0.5], atol=1e-6
@@ -381,7 +381,7 @@ def test_head_confidence_validation():
 
 
 def test_fit_item_mapping_handles_permutation_recoding_and_extra_columns():
-    from explainerpfn.utils import fit_item_mapping
+    from explainertfm.utils import fit_item_mapping
 
     rng = np.random.default_rng(0)
     X = rng.normal(size=(60, 4))
@@ -404,7 +404,7 @@ def test_fit_item_mapping_handles_permutation_recoding_and_extra_columns():
 
 
 def test_fit_item_mapping_raises_on_unmatched_columns():
-    from explainerpfn.utils import fit_item_mapping
+    from explainertfm.utils import fit_item_mapping
 
     rng = np.random.default_rng(1)
     X = rng.normal(size=(40, 3))
@@ -422,7 +422,7 @@ class _FakeExecutor:
 
 
 def test_single_pass_item_states_reorders_to_raw_columns():
-    xai = ExplainerPFN(
+    xai = ExplainerTFM(
         task_mode="single-pass", use_item_states=True, features_per_group=1
     )
     xai.model_ = _FakeModel(8)
@@ -478,7 +478,7 @@ def test_predict_single_pass_passes_item_states_prior_and_confidence(
 
 
 def test_save_foundation_model_records_v4_layout(tmp_path):
-    xai = ExplainerPFN(
+    xai = ExplainerTFM(
         task_mode="single-pass",
         features_per_group=1,
         use_item_states=True,
@@ -496,7 +496,7 @@ def test_save_foundation_model_records_v4_layout(tmp_path):
     assert ckpt["strict_item_layout"] is True
     assert ckpt["head_config"]["residual"] is True
 
-    restored = ExplainerPFN()
+    restored = ExplainerTFM()
     restored.config_ = _FakeConfig(8)
     restored.bardist_ = FullSupportBarDistribution(torch.linspace(-3.0, 3.0, 513))
     restored.device_ = torch.device("cpu")
@@ -507,8 +507,8 @@ def test_save_foundation_model_records_v4_layout(tmp_path):
 
 
 def test_strict_item_layout_is_enabled_by_default():
-    assert ExplainerPFN().strict_item_layout is True
-    assert ExplainerPFN(strict_item_layout=False).strict_item_layout is False
+    assert ExplainerTFM().strict_item_layout is True
+    assert ExplainerTFM(strict_item_layout=False).strict_item_layout is False
 
 
 def test_legacy_checkpoint_uses_legacy_layout(tmp_path):
@@ -527,7 +527,7 @@ def test_legacy_checkpoint_uses_legacy_layout(tmp_path):
         path,
     )
 
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai.config_ = _FakeConfig(8)
     xai.bardist_ = FullSupportBarDistribution(torch.linspace(-3.0, 3.0, 513))
     xai.device_ = torch.device("cpu")
@@ -549,7 +549,7 @@ def test_foundation_checkpoint_with_legacy_head_uses_legacy_layout(tmp_path):
         path,
     )
 
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai.config_ = _FakeConfig(8)
     xai.bardist_ = FullSupportBarDistribution(torch.linspace(-3.0, 3.0, 513))
     xai.device_ = torch.device("cpu")
@@ -560,7 +560,7 @@ def test_foundation_checkpoint_with_legacy_head_uses_legacy_layout(tmp_path):
     # A stock foundation checkpoint (no head) keeps the constructor default.
     stock = tmp_path / "stock.ckpt"
     torch.save({"state_dict": {}, "config": {}}, stock)
-    xai2 = ExplainerPFN()
+    xai2 = ExplainerTFM()
     xai2.device_ = torch.device("cpu")
     assert xai2.load_attribution_head(stock) is False
     assert xai2.strict_item_layout is True
@@ -572,7 +572,7 @@ def test_fresh_head_ignores_embedded_checkpoint_head(tmp_path, monkeypatch):
 
     monkeypatch.setattr(
         base_mod,
-        "initialize_explainerpfn_model",
+        "initialize_explainertfm_model",
         lambda model_path, fit_mode: (
             _FakeModel(8),
             _FakeConfig(8),
@@ -584,7 +584,7 @@ def test_fresh_head_ignores_embedded_checkpoint_head(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(base_mod, "update_encoder_params", lambda **k: None)
 
-    xai = ExplainerPFN(
+    xai = ExplainerTFM(
         model_path=str(path),
         device="cpu",
         task_mode="single-pass",

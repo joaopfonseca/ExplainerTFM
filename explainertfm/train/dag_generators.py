@@ -1,4 +1,4 @@
-"""DAG-based synthetic data generator for ExplainerPFN.
+"""DAG-based synthetic data generator for ExplainerTFM.
 
 Adapted from DiffusionExplainerPFN @ commit d5f8258 (branch
 ``refactor/subpackage-restructure``), module
@@ -11,14 +11,14 @@ upstream:
   ``mc_shap_K`` / ``mc_v_samples`` configuration are removed. This copy
   supports exact-label regimes only (d <= 15); see ``do_shapley.py``.
   Introducing MC labels at d > 15 is DiffusionExplainerPFN's scaling
-  contribution, not ExplainerPFN's;
+  contribution, not ExplainerTFM's;
 - the ``SyntheticDataGenerator = DAGGenerator`` alias is dropped: the
   name is used by the ``SyntheticDataGenerator`` wrapper in
-  ``explainerpfn/train/synthetic_data.py``.
+  ``explainertfm/train/synthetic_data.py``.
 
 This module generates synthetic tabular data from random DAGs (structural causal
 models) with known ground-truth SHAP values. The do-Shapley attribution itself
-lives in :mod:`explainerpfn.train.do_shapley`; ``DAGGenerator`` delegates to
+lives in :mod:`explainertfm.train.do_shapley`; ``DAGGenerator`` delegates to
 ``DoShapley`` after sampling each dataset.
 
 Reference: Witter et al., 2026. "Exactly Computing do-Shapley Values." arXiv:2602.07203

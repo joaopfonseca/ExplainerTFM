@@ -4,10 +4,10 @@ This is the curation step: it decides which datasets enter the benchmark pool (U
 candidates through pinned OpenML mirrors, the eligible legacy datasets, and a seeded,
 bucket-stratified top-up from curated OpenML suites and, for the sparsest bucket, the open
 OpenML pool), applies the pool criteria and writes
-explainerpfn/datasets/registry.py (the included rows as a Python literal) plus the reports
+explainertfm/datasets/registry.py (the included rows as a Python literal) plus the reports
 in this directory. Re-running reproduces that file byte for
 byte (the OpenML listing, the curated suites and the UCI metadata are pinned under the data
-home). Loading the frozen pool is done by explainerpfn.datasets.ExpandedDatasets.
+home). Loading the frozen pool is done by explainertfm.datasets.ExpandedDatasets.
 
     python scripts/datasets/build_registry.py [--refresh-listing] [--data-home DIR]
 """
@@ -42,7 +42,7 @@ from candidates import (  # noqa: E402
     UCI_ID_OVERRIDES,
 )
 
-from explainerpfn.datasets.processing import (  # noqa: E402
+from explainertfm.datasets.processing import (  # noqa: E402
     BUCKETS,
     COLUMNS,
     LEGACY,
@@ -410,7 +410,7 @@ def build(refresh: bool = False, log=print, data_home=None) -> list[Entry]:
     return entries
 
 
-REGISTRY_MODULE = Path(__file__).resolve().parents[2] / "explainerpfn" / "datasets" / "registry.py"
+REGISTRY_MODULE = Path(__file__).resolve().parents[2] / "explainertfm" / "datasets" / "registry.py"
 REGISTRY_FIELDS = [c for c in COLUMNS if c != "status"]
 
 
@@ -424,7 +424,7 @@ def _py(value) -> str:
 
 
 def registry_module_text(included: pd.DataFrame) -> str:
-    """Source of ``explainerpfn/datasets/registry.py`` (deterministic)."""
+    """Source of ``explainertfm/datasets/registry.py`` (deterministic)."""
     lines = [
         '"""Frozen registry of the expanded-benchmark datasets (generated, do not edit).',
         "",

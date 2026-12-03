@@ -1,7 +1,7 @@
 import numpy as np
 from itertools import product
 from sklearn.utils import check_random_state
-from explainerpfn.utils import scores_to_ranking
+from explainertfm.utils import scores_to_ranking
 from ._base import (
     _find_neighbors,
     _find_all_neighbors,

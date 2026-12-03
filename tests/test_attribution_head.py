@@ -7,9 +7,9 @@ import pytest
 import torch
 from tabpfn.model.bar_distribution import FullSupportBarDistribution
 
-import explainerpfn.base as base_mod
-from explainerpfn.base import ExplainerPFN
-from explainerpfn.model.attribution_head import (
+import explainertfm.base as base_mod
+from explainertfm.base import ExplainerTFM
+from explainertfm.model.attribution_head import (
     AttributionHead,
     bucket_means,
     downsample_borders,
@@ -169,7 +169,7 @@ def _head_state_and_config(
 
 
 def test_save_foundation_model_embeds_head(tmp_path):
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai.model_ = _FakeModel(8)
     xai.config_ = _FakeConfig(8)
     xai.head_ = AttributionHead(
@@ -188,7 +188,7 @@ def test_save_foundation_model_embeds_head(tmp_path):
 
 
 def test_save_foundation_model_without_head_has_no_head_keys(tmp_path):
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     xai.model_ = _FakeModel(8)
     xai.config_ = _FakeConfig(8)
 
@@ -214,7 +214,7 @@ def test_load_attribution_head_from_checkpoint(tmp_path, wrapper):
     torch.save(payload, path)
 
     # head_kwargs must be overridden by the checkpoint's saved config.
-    xai = ExplainerPFN(head_kwargs={"hidden_dim": 999})
+    xai = ExplainerTFM(head_kwargs={"hidden_dim": 999})
     xai.config_ = _FakeConfig(8)
     xai.bardist_ = _fake_bardist()
     xai.device_ = torch.device("cpu")
@@ -228,7 +228,7 @@ def test_load_attribution_head_returns_false_without_head(tmp_path):
     path = tmp_path / "nohead.pt"
     torch.save({"state_dict": {}, "config": {}}, path)
 
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     assert xai.load_attribution_head(path) is False
     assert xai.head_ is None
 
@@ -247,7 +247,7 @@ def test_initialize_model_variables_autoloads_head(tmp_path, monkeypatch):
     )
     _patch_model_loading(monkeypatch)
 
-    xai = ExplainerPFN(model_path=str(ckpt_path))
+    xai = ExplainerTFM(model_path=str(ckpt_path))
     xai._initialize_model_variables()
 
     assert xai.head_ is not None
@@ -261,19 +261,19 @@ def test_initialize_model_variables_autoload_fallbacks(tmp_path, monkeypatch):
 
     # Checkpoint without a head + joint_head=True -> freshly initialized head.
     head_kwargs = {"emb_dim": 8, "n_buckets": 4, "hidden_dim": 8, "nhead": 2}
-    xai = ExplainerPFN(
+    xai = ExplainerTFM(
         model_path=str(plain), joint_head=True, head_kwargs=head_kwargs
     )
     xai._initialize_model_variables()
     assert xai.head_ is not None
 
     # Checkpoint without a head + joint_head=False -> no head.
-    xai2 = ExplainerPFN(model_path=str(plain))
+    xai2 = ExplainerTFM(model_path=str(plain))
     xai2._initialize_model_variables()
     assert xai2.head_ is None
 
     # Non-file model_path directive -> no head, no crash.
-    xai3 = ExplainerPFN(model_path="auto")
+    xai3 = ExplainerTFM(model_path="auto")
     xai3._initialize_model_variables()
     assert xai3.head_ is None
 
@@ -281,7 +281,7 @@ def test_initialize_model_variables_autoload_fallbacks(tmp_path, monkeypatch):
 def _patch_model_loading(monkeypatch):
     monkeypatch.setattr(
         base_mod,
-        "initialize_explainerpfn_model",
+        "initialize_explainertfm_model",
         lambda **kwargs: (_FakeModel(8), _FakeConfig(8), _fake_bardist()),
     )
     monkeypatch.setattr(base_mod, "update_encoder_params", lambda **kwargs: None)
@@ -291,20 +291,20 @@ def _patch_model_loading(monkeypatch):
 
 
 def test_predict_mode_resolution(monkeypatch):
-    xai = ExplainerPFN()
+    xai = ExplainerTFM()
     monkeypatch.setattr(base_mod, "check_is_fitted", lambda *args, **kwargs: None)
     monkeypatch.setattr(xai, "executor_", [], raising=False)
     monkeypatch.setattr(xai, "model_", torch.nn.Module(), raising=False)
 
     calls: list[str] = []
     monkeypatch.setattr(
-        ExplainerPFN,
+        ExplainerTFM,
         "_predict_joint",
         lambda self, X, y, **kw: calls.append("joint")
         or np.zeros((len(X), X.shape[1])),
     )
     monkeypatch.setattr(
-        ExplainerPFN,
+        ExplainerTFM,
         "predict_feature",
         lambda self, X, y, **kw: calls.append("per-feature") or np.zeros(len(X)),
     )

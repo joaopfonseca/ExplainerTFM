@@ -21,7 +21,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from explainerpfn.train.synthetic_data import SyntheticDataGenerator  # noqa: E402
+from explainertfm.train.synthetic_data import SyntheticDataGenerator  # noqa: E402
 
 
 def _efficiency_residual(shap, p_hat):

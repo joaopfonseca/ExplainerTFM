@@ -1,6 +1,6 @@
 """ACS Public Coverage case study waterfalls.
 
-Fits the paper's ACS model, computes exact SHAP and ExplainerPFN attributions,
+Fits the paper's ACS model, computes exact SHAP and ExplainerTFM attributions,
 and plots one high-agreement and one low-agreement per-instance waterfall.
 """
 import pickle
@@ -30,7 +30,7 @@ from _common import (  # noqa: E402
 
 add_repo_to_path()
 
-from explainerpfn.base import ExplainerPFN  # noqa: E402
+from explainertfm.base import ExplainerTFM  # noqa: E402
 
 plt.style.use("seaborn-v0_8-whitegrid")
 plt.rcParams.update({
@@ -82,8 +82,8 @@ def compute_shap(clf, X_train, X_test):
     explainer = shap.Explainer(clf.predict_proba, X_train)
     return explainer(X_test).values[:, :, -1]
 
-def compute_explainerpfn(X_train, X_test, y_train_scores, y_test_scores):
-    xai = ExplainerPFN(
+def compute_explainertfm(X_train, X_test, y_train_scores, y_test_scores):
+    xai = ExplainerTFM(
         model_path=resolve_model_path(),
         random_state=RANDOM_STATE,
         inference_precision=torch.float32,
@@ -95,7 +95,7 @@ def compute_explainerpfn(X_train, X_test, y_train_scores, y_test_scores):
         y_test_scores, exp_values, kind=["statistical", "additive"]
     )
 
-def select_instances(shap_vals, epfn_vals, X_test, n_high=1, n_low=1):
+def select_instances(shap_vals, etfm_vals, X_test, n_high=1, n_low=1):
     """Select high- and low-agreement instances.
     
     High agreement:  maximum positive Pearson r among instances with >50% sign agreement.
@@ -105,12 +105,12 @@ def select_instances(shap_vals, epfn_vals, X_test, n_high=1, n_low=1):
     per_instance_corr = []
     sign_agreement_frac = []
     for i in range(len(X_test)):
-        r, _ = pearsonr(shap_vals[i], epfn_vals[i])
+        r, _ = pearsonr(shap_vals[i], etfm_vals[i])
         per_instance_corr.append(r)
         # fraction of features with matching signs (ignoring exact zeros)
         s_shap = np.sign(shap_vals[i])
-        s_epfn = np.sign(epfn_vals[i])
-        signs_match = (s_shap == s_epfn) | ((shap_vals[i] == 0) & (epfn_vals[i] == 0))
+        s_etfm = np.sign(etfm_vals[i])
+        signs_match = (s_shap == s_etfm) | ((shap_vals[i] == 0) & (etfm_vals[i] == 0))
         sign_agreement_frac.append(signs_match.mean())
     per_instance_corr = np.array(per_instance_corr)
     sign_agreement_frac = np.array(sign_agreement_frac)
@@ -129,14 +129,14 @@ def select_instances(shap_vals, epfn_vals, X_test, n_high=1, n_low=1):
 
     return high_idx, low_idx, per_instance_corr
 
-def plot_waterfall(instance_idx, shap_vals, epfn_vals, features, feature_names, output_path):
+def plot_waterfall(instance_idx, shap_vals, etfm_vals, features, feature_names, output_path):
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
-    # Sort by average absolute value across SHAP and EPFN for unified ordering
-    avg_abs = (np.abs(shap_vals) + np.abs(epfn_vals)) / 2
+    # Sort by average absolute value across SHAP and ETFM for unified ordering
+    avg_abs = (np.abs(shap_vals) + np.abs(etfm_vals)) / 2
     order = np.argsort(avg_abs)[::-1]
 
-    for ax, vals, label in zip(axes, [shap_vals, epfn_vals], ["SHAP", "ExplainerPFN"]):
+    for ax, vals, label in zip(axes, [shap_vals, etfm_vals], ["SHAP", "ExplainerTFM"]):
         sorted_vals = vals[order]
         sorted_names = [feature_names[i] for i in order]
         colors = ["#1f77b4" if v >= 0 else "#d62728" for v in sorted_vals]
@@ -184,8 +184,8 @@ def main():
         print("Computing SHAP...")
         shap_values = compute_shap(clf, X_train, X_test)
 
-        print("Computing ExplainerPFN...")
-        exp_corr = compute_explainerpfn(X_train, X_test, y_train_scores, y_test_scores)
+        print("Computing ExplainerTFM...")
+        exp_corr = compute_explainertfm(X_train, X_test, y_train_scores, y_test_scores)
 
         cache = {
             "X_test": X_test,
@@ -234,7 +234,7 @@ def main():
     plt.hist(per_corr, bins=50, edgecolor="black", alpha=0.7)
     plt.axvline(per_corr[high_idx[0]], color="green", linestyle="--", linewidth=2, label=f"High agreement (r={per_corr[high_idx[0]]:.2f})")
     plt.axvline(per_corr[low_idx[0]], color="red", linestyle="--", linewidth=2, label=f"Low agreement (r={per_corr[low_idx[0]]:.2f})")
-    plt.xlabel("Per-Instance Pearson Correlation (SHAP vs. ExplainerPFN)")
+    plt.xlabel("Per-Instance Pearson Correlation (SHAP vs. ExplainerTFM)")
     plt.ylabel("Count")
     plt.title("Distribution of Instance-Level Agreement on ACS Public Coverage")
     plt.legend()

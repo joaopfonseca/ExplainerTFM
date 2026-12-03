@@ -1,7 +1,7 @@
 """Dataset characterization versus zero-shot performance.
 
 Computes dataset statistics (correlation structure, dimensionality, pairwise
-interaction depth) and correlates them with ExplainerPFN's zero-shot Pearson
+interaction depth) and correlates them with ExplainerTFM's zero-shot Pearson
 correlation with SHAP.
 """
 import sys
@@ -124,23 +124,23 @@ def characterize_datasets(results, base_model_name):
         # Compute dataset statistics
         stats = compute_dataset_stats(X)
 
-        # Compute performance for ExplainerPFN zero-shot (statistical+additive)
+        # Compute performance for ExplainerTFM zero-shot (statistical+additive)
         shap = data["shap"]
-        epfn = data.get("explainerpfn_statistical+additive", data.get("explainerpfn"))
-        perf = compute_performance(shap, epfn)
+        etfm = data.get("explainertfm_statistical+additive", data.get("explainertfm"))
+        perf = compute_performance(shap, etfm)
 
-        # Also compute raw EPFN performance
-        epfn_raw = data["explainerpfn"]
-        perf_raw = compute_performance(shap, epfn_raw)
+        # Also compute raw ETFM performance
+        etfm_raw = data["explainertfm"]
+        perf_raw = compute_performance(shap, etfm_raw)
 
         record = {
             "dataset": dataset_name,
             "base_model": base_model_name,
             **stats,
-            "epfn_pearson": perf["pearson"],
-            "epfn_spearman": perf["spearman"],
-            "epfn_raw_pearson": perf_raw["pearson"],
-            "epfn_raw_spearman": perf_raw["spearman"],
+            "etfm_pearson": perf["pearson"],
+            "etfm_spearman": perf["spearman"],
+            "etfm_raw_pearson": perf_raw["pearson"],
+            "etfm_raw_spearman": perf_raw["spearman"],
         }
         records.append(record)
 
@@ -172,7 +172,7 @@ def main():
     df.to_pickle(output_pkl)
 
     # Compute correlations between stats and performance
-    print("\n=== Correlation between dataset stats and EPFN performance ===")
+    print("\n=== Correlation between dataset stats and ETFM performance ===")
     stats_cols = ["mean_abs_corr", "max_abs_corr", "interaction_depth", "condition_number", "min_eigenvalue", "n_features"]
 
     for stat_col in stats_cols:
@@ -181,8 +181,8 @@ def main():
         if len(sub) < 3:
             print(f"{stat_col:20s}: insufficient data")
             continue
-        r_pearson, _ = pearsonr(sub[stat_col], sub["epfn_pearson"])
-        r_spearman, _ = spearmanr(sub[stat_col], sub["epfn_pearson"])
+        r_pearson, _ = pearsonr(sub[stat_col], sub["etfm_pearson"])
+        r_spearman, _ = spearmanr(sub[stat_col], sub["etfm_pearson"])
         print(f"{stat_col:20s}: Pearson={r_pearson:+.3f}, Spearman={r_spearman:+.3f}")
 
     # Generate plots: 1x4 row with key metrics, regression lines, legend on right
@@ -193,10 +193,10 @@ def main():
     fig, axes = plt.subplots(1, 4, figsize=(21, 5))
 
     plot_configs = [
-        ("mean_abs_corr", "Mean Abs. Corr.", "EPFN Pearson"),
-        ("max_abs_corr", "Max Abs. Corr.", "EPFN Pearson"),
-        ("n_features", "Number of Features", "EPFN Pearson"),
-        ("interaction_depth", "Mean Pairwise MI", "EPFN Pearson"),
+        ("mean_abs_corr", "Mean Abs. Corr.", "ETFM Pearson"),
+        ("max_abs_corr", "Max Abs. Corr.", "ETFM Pearson"),
+        ("n_features", "Number of Features", "ETFM Pearson"),
+        ("interaction_depth", "Mean Pairwise MI", "ETFM Pearson"),
     ]
 
     for idx, (stat_col, xlabel, ylabel) in enumerate(plot_configs):
@@ -204,7 +204,7 @@ def main():
         for base_model, color in zip(["Random Forest", "MLP"], ["#1f77b4", "#ff7f0e"]):
             sub = df[df["base_model"] == base_model]
             x_vals = sub[stat_col].values.reshape(-1, 1)
-            y_vals = sub["epfn_pearson"].values.reshape(-1, 1)
+            y_vals = sub["etfm_pearson"].values.reshape(-1, 1)
             ax.scatter(x_vals, y_vals, color=color, alpha=0.7, s=80,
                        label=base_model if idx == 0 else None)
 
@@ -212,7 +212,7 @@ def main():
 
         # Single trend line using all points (RF + MLP combined)
         all_x = df[stat_col].dropna().values.reshape(-1, 1)
-        all_y = df.loc[df[stat_col].notna(), "epfn_pearson"].values.reshape(-1, 1)
+        all_y = df.loc[df[stat_col].notna(), "etfm_pearson"].values.reshape(-1, 1)
         if len(all_x) >= 2:
             model = LinearRegression().fit(all_x, all_y)
             x_range = np.linspace(all_x.min(), all_x.max(), 100).reshape(-1, 1)
@@ -253,8 +253,8 @@ def main():
         "mean_abs_corr": "mean",
         "max_abs_corr": "mean",
         "interaction_depth": "mean",
-        "epfn_pearson": "mean",
-        "epfn_spearman": "mean",
+        "etfm_pearson": "mean",
+        "etfm_spearman": "mean",
     })
     abbrev = {
         "BANKNOTE AUTHENTICATION": "BA",
@@ -275,8 +275,8 @@ def main():
             "mean_abs_corr": "Mean Abs. Corr.",
             "max_abs_corr": "Max Abs. Corr.",
             "interaction_depth": "Interaction Depth",
-            "epfn_pearson": "Pearson",
-            "epfn_spearman": "Spearman",
+            "etfm_pearson": "Pearson",
+            "etfm_spearman": "Spearman",
         }
     )[
         ["$m$", "Mean Abs. Corr.", "Max Abs. Corr.", "Interaction Depth", "Pearson", "Spearman"]

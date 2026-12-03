@@ -1,7 +1,7 @@
 """Tests for the training checkpoint helpers and CLI resume semantics.
 
-These cover the parts of ``scripts/train/train_explainerpfn.py`` and
-``explainerpfn.utils`` that make cluster runs resumable: atomic saves,
+These cover the parts of ``scripts/train/train_explainertfm.py`` and
+``explainertfm.utils`` that make cluster runs resumable: atomic saves,
 latest-checkpoint discovery, and a full save→load roundtrip that restores the
 model, optimizer, epoch, and online-data index.
 """
@@ -15,17 +15,17 @@ import numpy as np
 import pytest
 import torch
 
-from explainerpfn.utils import _retry_io, find_latest_checkpoint
+from explainertfm.utils import _retry_io, find_latest_checkpoint
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_train_module():
-    """Import scripts/train/train_explainerpfn.py as a module."""
-    path = _REPO_ROOT / "scripts" / "train" / "train_explainerpfn.py"
-    spec = importlib.util.spec_from_file_location("train_explainerpfn", path)
+    """Import scripts/train/train_explainertfm.py as a module."""
+    path = _REPO_ROOT / "scripts" / "train" / "train_explainertfm.py"
+    spec = importlib.util.spec_from_file_location("train_explainertfm", path)
     module = importlib.util.module_from_spec(spec)
-    sys.modules["train_explainerpfn"] = module
+    sys.modules["train_explainertfm"] = module
     spec.loader.exec_module(module)
     return module
 
@@ -120,7 +120,7 @@ class _FakeModel(torch.nn.Linear):
 
 
 class _FakeXai:
-    """Minimal stand-in exposing the ``ExplainerPFN`` attribute used by saves."""
+    """Minimal stand-in exposing the ``ExplainerTFM`` attribute used by saves."""
 
     def __init__(self, model):
         self.model_ = model

@@ -1,4 +1,4 @@
-"""Validation harness for the ExplainerPFN fixes.
+"""Validation harness for the ExplainerTFM fixes.
 
 Runs the end-to-end pipeline on a synthetic dataset for which the true Shapley
 values are known analytically, and reports how well the produced explanations
@@ -21,7 +21,7 @@ from _common import add_repo_to_path, resolve_model_path, safe_corr  # noqa: E40
 
 add_repo_to_path()
 
-from explainerpfn.base import ExplainerPFN  # noqa: E402
+from explainertfm.base import ExplainerTFM  # noqa: E402
 
 
 def main():
@@ -29,7 +29,7 @@ def main():
     parser.add_argument(
         "--model-path",
         default=None,
-        help="ExplainerPFN checkpoint (default: resolve_model_path()).",
+        help="ExplainerTFM checkpoint (default: resolve_model_path()).",
     )
     parser.add_argument("--n-train", type=int, default=90)
     parser.add_argument("--n-test", type=int, default=30)
@@ -53,7 +53,7 @@ def main():
     # Gaussian features: phi_j = beta_j * (x_j - E[x_j]).
     true_phi = (X_test - X_train.mean(axis=0)) * beta
 
-    explainer = ExplainerPFN(model_path=model_path, device="cpu")
+    explainer = ExplainerTFM(model_path=model_path, device="cpu")
     explainer.fit(X_train, y_train)
     exp = explainer.predict(X_test, y_test)
 

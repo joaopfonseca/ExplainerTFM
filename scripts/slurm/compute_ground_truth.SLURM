@@ -6,14 +6,14 @@
 # timeout is safe. CPU only.
 #
 # One-time setup on the cluster (compute nodes have no internet access): sync the code
-# (explainerpfn/, scripts/, tests/) and the dataset cache (data/expanded/) from the local
+# (explainertfm/, scripts/, tests/) and the dataset cache (data/expanded/) from the local
 # repo, and create ~/slurm_outputs. Then:
 #   sbatch scripts/slurm/compute_ground_truth.SLURM
 # Results: notebooks/paper_results/pickles/ground_truth/<family>/<dataset>.pkl,
 #   logs/benchmarks/ground_truth_runs.csv and logs/ground_truth/ (per-process logs).
 # Monitor: python scripts/results/ground_truth_status.py [--pending]; squeue -u $USER;
 #   tail -c 300 logs/ground_truth/shard<i>_<family>.log (SHAP progress of one process).
-#SBATCH --job-name=epfn_gt
+#SBATCH --job-name=etfm_gt
 #SBATCH --output=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.out
 #SBATCH --error=/mnt/storage/admindi/home/jfonseca/slurm_outputs/%x-%A_%a.err
 #SBATCH --array=0-45
@@ -25,7 +25,7 @@
 #SBATCH --nodelist=corsa
 
 set -uo pipefail
-cd /mnt/storage/admindi/home/jfonseca/ExplainerPFN
+cd /mnt/storage/admindi/home/jfonseca/ExplainerTFM
 source .venv/bin/activate
 
 # Single-threaded BLAS/OpenMP in every process: numerics identical to a local run.
@@ -37,7 +37,7 @@ FAMILIES="random_forest xgboost mlp logreg knn"
 # One shard per dataset: N is the registry size, never typed by hand. (Not
 # SLURM_ARRAY_TASK_COUNT: resubmitting a few failed tasks would shrink it and change the
 # dataset every index maps to.) Keep the --array range above at 0-(N-1).
-N_SHARDS=$(python -c "from explainerpfn.datasets import REGISTRY; print(len(REGISTRY))")
+N_SHARDS=$(python -c "from explainertfm.datasets import REGISTRY; print(len(REGISTRY))")
 if [ "${SLURM_ARRAY_TASK_ID}" -ge "${N_SHARDS}" ]; then
   echo "array index ${SLURM_ARRAY_TASK_ID} >= ${N_SHARDS} datasets: fix --array" >&2
   exit 1

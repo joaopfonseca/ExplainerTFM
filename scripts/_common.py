@@ -43,7 +43,7 @@ DEFAULT_RESULTS = {
 
 
 def add_repo_to_path() -> None:
-    """Make ``import explainerpfn`` work when a script is run by path."""
+    """Make ``import explainertfm`` work when a script is run by path."""
     for path in (REPO_ROOT, SCRIPTS_DIR):
         if str(path) not in sys.path:
             sys.path.insert(0, str(path))
@@ -57,9 +57,9 @@ def ensure_results_dirs() -> Path:
 
 
 def resolve_model_path(cli_value: str | os.PathLike | None = None) -> str:
-    """Resolve an ExplainerPFN checkpoint.
+    """Resolve an ExplainerTFM checkpoint.
 
-    Priority: explicit CLI value, ``$EPFN_MODEL_PATH``, then the most recent
+    Priority: explicit CLI value, ``$ETFM_MODEL_PATH``, then the most recent
     ``checkpoints*/final_model.ckp`` found in the repository (falling back to
     ``best_model``). Both layouts are supported: ``checkpoints/...`` used
     locally and ``checkpoints_v5/...`` used on the cluster.
@@ -70,12 +70,12 @@ def resolve_model_path(cli_value: str | os.PathLike | None = None) -> str:
             raise FileNotFoundError(f"model checkpoint not found: {path}")
         return str(path)
 
-    env_value = os.environ.get("EPFN_MODEL_PATH")
+    env_value = os.environ.get("ETFM_MODEL_PATH")
     if env_value:
         path = Path(env_value).expanduser()
         if not path.is_file():
             raise FileNotFoundError(
-                f"EPFN_MODEL_PATH points to a missing file: {path}"
+                f"ETFM_MODEL_PATH points to a missing file: {path}"
             )
         return str(path)
 
@@ -96,8 +96,8 @@ def resolve_model_path(cli_value: str | os.PathLike | None = None) -> str:
             return str(matches[0])
 
     raise FileNotFoundError(
-        "no ExplainerPFN checkpoint found; pass --model-path or set "
-        "EPFN_MODEL_PATH. Searched: " + ", ".join(patterns)
+        "no ExplainerTFM checkpoint found; pass --model-path or set "
+        "ETFM_MODEL_PATH. Searched: " + ", ".join(patterns)
     )
 
 
@@ -158,8 +158,8 @@ class ArtifactDir(Mapping):
 
     def __init__(self, path: str | os.PathLike):
         add_repo_to_path()
-        from explainerpfn.datasets import REGISTRY, ExpandedDatasets
-        from explainerpfn.datasets.processing import normalize_name
+        from explainertfm.datasets import REGISTRY, ExpandedDatasets
+        from explainertfm.datasets.processing import normalize_name
 
         self.path = Path(path)
         self._files = {}

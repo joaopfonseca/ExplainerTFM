@@ -10,7 +10,7 @@ dataset contains categorical features that would otherwise be reordered by the
 import numpy as np
 import pytest
 
-from explainerpfn.model.preprocessing import (
+from explainertfm.model.preprocessing import (
     AddFingerprintFeaturesStep,
     EncodeCategoricalFeaturesStep,
     RemoveConstantFeaturesStep,

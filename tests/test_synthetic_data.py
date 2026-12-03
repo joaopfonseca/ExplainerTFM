@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from explainerpfn.train.synthetic_data import (
+from explainertfm.train.synthetic_data import (
     _MIN_SHAP_STD,
     TrainingBatchIterator,
     _usable_feature_exp_std,

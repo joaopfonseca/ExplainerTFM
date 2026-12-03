@@ -9,8 +9,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import _common as common  # noqa: E402
-from explainerpfn.datasets import REGISTRY, ExpandedDatasets  # noqa: E402
-from explainerpfn.datasets.processing import normalize_name  # noqa: E402
+from explainertfm.datasets import REGISTRY, ExpandedDatasets  # noqa: E402
+from explainertfm.datasets.processing import normalize_name  # noqa: E402
 
 
 def _write(directory, dataset, payload):

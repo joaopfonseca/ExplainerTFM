@@ -21,7 +21,7 @@ from _common import add_repo_to_path  # noqa: E402
 add_repo_to_path()
 
 from compute_ground_truth import FAMILIES, GROUND_TRUTH_DIR, RUN_LOG, artifact_path  # noqa: E402
-from explainerpfn.datasets import REGISTRY  # noqa: E402
+from explainertfm.datasets import REGISTRY  # noqa: E402
 
 
 def main() -> None:

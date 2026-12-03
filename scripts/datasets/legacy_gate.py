@@ -22,7 +22,7 @@ from _common import PICKLES_DIR, add_repo_to_path  # noqa: E402
 
 add_repo_to_path()
 
-from explainerpfn.datasets import ExpandedDatasets  # noqa: E402
+from explainertfm.datasets import ExpandedDatasets  # noqa: E402
 
 FAMILIES = ["mlp", "random_forest"]
 

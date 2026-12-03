@@ -23,7 +23,7 @@ from tabpfn.constants import (
 )
 from tabpfn.utils import infer_random_state
 
-from explainerpfn.model.preprocessing import (
+from explainertfm.model.preprocessing import (
     AddFingerprintFeaturesStep,
     DifferentiableZNormStep,
     EncodeCategoricalFeaturesStep,

@@ -29,14 +29,14 @@ BUCKET_LABELS = [assign_bucket(lo) for lo, _ in BUCKETS]
 
 
 class ExpandedDatasets(Datasets):
-    """The 46 pre-registered datasets of the expanded ExplainerPFN benchmark.
+    """The 46 pre-registered datasets of the expanded ExplainerTFM benchmark.
 
     Same interface as the ``mlresearch`` dataset classes (e.g. ``BinaryDatasets``):
     ``download()`` populates ``content_`` with ``(NAME, DataFrame)`` tuples, where each
     frame holds the numeric features plus a binary ``target`` column, and the object can be
     iterated, indexed by position or name, and queried with ``keys``/``values``/``items``.
 
-    The pool is frozen in ``explainerpfn/datasets/registry.py`` (dataset, source,
+    The pool is frozen in ``explainertfm/datasets/registry.py`` (dataset, source,
     pinned OpenML id, dimensionality bucket, sha256 of the processed data). Processed data
     is cached under ``data_home``; a missing or modified cache file is rebuilt from the
     pinned source and must reproduce the registry sha256, otherwise an error is raised.
@@ -51,8 +51,8 @@ class ExpandedDatasets(Datasets):
         Dataset names (case-insensitive, e.g. ``"banknote authentication"``) or ``"all"``.
 
     data_home : str or Path, default=None
-        Cache directory. Defaults to ``$EXPLAINERPFN_DATA_HOME``, ``<repo>/data/expanded``
-        in a source checkout, or ``~/explainerpfn_data/expanded``.
+        Cache directory. Defaults to ``$EXPLAINERTFM_DATA_HOME``, ``<repo>/data/expanded``
+        in a source checkout, or ``~/explainertfm_data/expanded``.
 
     download_if_missing : bool, default=True
         Rebuild datasets that are not cached from their pinned source.
@@ -80,7 +80,7 @@ class ExpandedDatasets(Datasets):
 
     Examples
     --------
-    >>> from explainerpfn.datasets import ExpandedDatasets
+    >>> from explainertfm.datasets import ExpandedDatasets
     >>> datasets = ExpandedDatasets(buckets=["[11,15)"]).download()
     >>> for name, df in datasets:
     ...     X, y = df.drop(columns="target").values, df["target"].values

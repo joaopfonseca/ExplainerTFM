@@ -1,9 +1,9 @@
-# ExplainerPFN
+# ExplainerTFM
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 
-ExplainerPFN is a novel explainability method. This project provides **fast,
+ExplainerTFM is a novel explainability method. This project provides **fast,
 zero-shot feature importance estimation** without requiring access to the
 original prediction model, making it ideal for model-agnostic explainability in
 tabular data scenarios.
@@ -24,8 +24,8 @@ tabular data scenarios.
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/ExplainerPFN.git
-cd ExplainerPFN
+git clone https://github.com/yourusername/ExplainerTFM.git
+cd ExplainerTFM
 
 # Install dependencies
 pip install -r requirements.txt
@@ -48,11 +48,11 @@ pip install -r requirements.txt
 ### Basic Usage
 
 ```python
-from explainerpfn.base import ExplainerPFN
+from explainertfm.base import ExplainerTFM
 import numpy as np
 
 # Initialize the explainer
-explainer = ExplainerPFN(
+explainer = ExplainerTFM(
     n_estimators=1,
     device="auto",  # Automatically selects GPU/CPU
     fit_mode="fit_with_cache"
@@ -97,7 +97,7 @@ explainer.save_foundation_model("path/to/model.ckpt")
 
 ## Architecture
 
-ExplainerPFN follows the sequence below for generating feature importance
+ExplainerTFM follows the sequence below for generating feature importance
 explanations:
 
 ```
@@ -119,7 +119,7 @@ Feature Importance Values
 
 ### Key Components
 
-- **`ExplainerPFN`**: Main class implementing the explainer interface
+- **`ExplainerTFM`**: Main class implementing the explainer interface
 - **Inference Engine**: Efficient batched inference with caching
 - **Preprocessing**: Customizable feature transformations and ensembling
 - **Metrics Module**: Evaluation tools for explanation quality
@@ -139,9 +139,9 @@ The `notebooks/` directory contains Jupyter notebooks demonstrating:
 ## Project Structure
 
 ```
-ExplainerPFN/
-├── explainerpfn/           # Main package
-│   ├── base.py            # Core ExplainerPFN class
+ExplainerTFM/
+├── explainertfm/           # Main package
+│   ├── base.py            # Core ExplainerTFM class
 │   ├── inference.py       # Inference engine implementation
 │   ├── preprocessing.py   # Data preprocessing utilities
 │   ├── config.py          # Configuration settings
@@ -162,7 +162,7 @@ ExplainerPFN/
 
 ## Citation
 
-If you use ExplainerPFN in your research, please cite:
+If you use ExplainerTFM in your research, please cite:
 
 ```bibtex
 @inproceedings{
