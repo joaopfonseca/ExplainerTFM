@@ -74,6 +74,7 @@ def plot(dataset: str, family: str, out_dir: Path, font_size: int = 18) -> Path:
     sns.lineplot(x=x.ravel(), y=reg.predict(x).ravel(), color="C4", linestyle="--", ax=ax)
     ax.legend(opaque, labels, title=None, bbox_to_anchor=(0.95, 0.5), loc="center left", ncol=1,
               frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
     ax.set_xlabel("SHAP")
     ax.set_ylabel("ExplainerTFM")
     fig.tight_layout()
