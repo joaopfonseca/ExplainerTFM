@@ -40,7 +40,18 @@ from explainertfm.datasets.processing import normalize_name  # noqa: E402
 PRED_KEY = "explainertfm_statistical+additive"  # corrected output, or linear SHAP where passed through
 
 
+# Datasets whose cached columns are anonymous (V1..V7, 0..3). Names follow the UCI attribute lists;
+# the order was checked against the first rows and value ranges of the cached data.
+FEATURE_NAMES = {
+    "wholesalecustomers": ["Region", "Fresh", "Milk", "Grocery", "Frozen", "Detergents/Paper",
+                           "Delicatessen"],
+    "banknoteauthentication": ["Variance", "Skewness", "Curtosis", "Entropy"],
+}
+
+
 def feature_labels(dataset: str) -> list[str]:
+    if normalize_name(dataset) in FEATURE_NAMES:
+        return FEATURE_NAMES[normalize_name(dataset)]
     frame = ExpandedDatasets(names=[dataset]).download()[dataset]
     return [str(c).replace("_", " ") for c in frame.drop(columns="target").columns]
 
