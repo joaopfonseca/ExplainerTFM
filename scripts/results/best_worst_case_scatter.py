@@ -37,6 +37,7 @@ from sklearn.linear_model import LinearRegression  # noqa: E402
 from explainertfm.datasets import ExpandedDatasets  # noqa: E402
 from explainertfm.datasets.processing import normalize_name  # noqa: E402
 
+AXES_MARGINS = {"left": 0.15, "right": 0.60, "bottom": 0.17, "top": 0.97}
 PRED_KEY = "explainertfm_statistical+additive"  # corrected output, or linear SHAP where passed through
 
 
@@ -88,7 +89,9 @@ def plot(dataset: str, family: str, out_dir: Path, font_size: int = 18) -> Path:
     ax.spines[["top", "right"]].set_visible(False)
     ax.set_xlabel("SHAP")
     ax.set_ylabel("ExplainerTFM")
-    fig.tight_layout()
+    # fixed layout (no tight_layout) so the plotting area has the same size in every figure,
+    # whatever the width of the legend labels
+    fig.subplots_adjust(**AXES_MARGINS)
     out = out_dir / f"{normalize_name(dataset)}_{family}_shap_vs_explainertfm.pdf"
     fig.savefig(out)
     plt.close(fig)
