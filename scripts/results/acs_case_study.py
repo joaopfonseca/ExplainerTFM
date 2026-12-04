@@ -257,7 +257,7 @@ def plot_scatter(shap_values, etfm_values, top, path):
         handles = []
         for rank, j in enumerate(top):
             color = f"C{rank}"
-            ax.scatter(shap_values[:, j], etfm_values[:, j], s=20, alpha=0.25, color=color,
+            ax.scatter(shap_values[:, j], etfm_values[:, j], s=20, alpha=0.12, color=color,
                        linewidths=0, rasterized=True)
             handles.append(Line2D([0], [0], marker="o", color=color, linestyle="", markersize=6,
                                   label=LABELS[FEATURES[j]]))
