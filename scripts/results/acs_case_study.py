@@ -1,7 +1,7 @@
 """ACS Public Coverage case study.
 
-Fits the paper's tuned MLP on 13 of the 19 ACSPublicCoverage features (Alabama, 2018 1-Year),
-computes exact SHAP values and ExplainerTFM attributions for 2,000 test rows, and draws:
+Fits a tuned XGBoost classifier on 13 of the 19 ACSPublicCoverage features (Alabama, 2018 1-Year),
+computes exact TreeSHAP values and ExplainerTFM attributions for 2,000 test rows, and draws:
 
 * ``case_study_shap_vs_explainertfm.pdf``   SHAP vs ExplainerTFM, top-5 features coloured
 * ``case_study_featurewise_comparison.pdf`` dependence plots of the same 5 features
@@ -11,8 +11,9 @@ computes exact SHAP values and ExplainerTFM attributions for 2,000 test rows, an
 
 Total income (PINCP) is heavy-tailed, and the raw column makes ExplainerTFM disagree with SHAP
 (Pearson ~0.2 on these 13 features). The income column is therefore mapped to its training-set
-quantile (uniform on [0, 1], fitted on the training rows only) before the MLP is trained, so
-SHAP and ExplainerTFM explain the same transformed input. The dependence plots show the
+quantile (uniform on [0, 1], fitted on the training rows only) before the classifier is trained, so
+SHAP and ExplainerTFM explain the same transformed input (trees are invariant to it, but
+ExplainerTFM is not). The dependence plots show the
 original dollar values on the x-axis (the transform is monotone).
 
     python scripts/results/acs_case_study.py [--recompute] [--income-transform quantile|none]
@@ -40,9 +41,7 @@ from scipy.ndimage import gaussian_filter1d  # noqa: E402
 from scipy.stats import pearsonr, spearmanr  # noqa: E402
 from sklearn.linear_model import LinearRegression  # noqa: E402
 from sklearn.model_selection import GridSearchCV, train_test_split  # noqa: E402
-from sklearn.neural_network import MLPClassifier  # noqa: E402
-from sklearn.pipeline import Pipeline  # noqa: E402
-from sklearn.preprocessing import QuantileTransformer, StandardScaler  # noqa: E402
+from sklearn.preprocessing import QuantileTransformer  # noqa: E402
 
 from _common import (  # noqa: E402
     CACHES_DIR,
@@ -60,7 +59,7 @@ from explainertfm.base import ExplainerTFM  # noqa: E402
 
 RANDOM_STATE = 42
 N_TRAIN = N_TEST = 2000
-CACHE_VERSION = "acs13-v1"
+CACHE_VERSION = "acs13-xgb-v1"
 TOP_K = 5  # features shown individually in every figure
 
 FEATURES = ["AGEP", "SCHL", "PINCP", "SEX", "DIS", "ESR", "DREM", "MAR", "DEYE", "MIL",
@@ -109,16 +108,14 @@ def transform_income(X_train: pd.DataFrame, X_test: pd.DataFrame, kind: str = "q
 
 
 def train_model(X_train, y_train):
-    """Fit the tuned MLP of the paper's ACS case study."""
+    """Fit the XGBoost classifier of the case study (hyperparameters tuned by 3-fold CV)."""
+    from xgboost import XGBClassifier
     search = GridSearchCV(
-        estimator=Pipeline([
-            ("scaler", StandardScaler()),
-            ("mlp", MLPClassifier(max_iter=2000, random_state=RANDOM_STATE)),
-        ]),
+        estimator=XGBClassifier(random_state=RANDOM_STATE, n_jobs=1, enable_categorical=False),
         param_grid={
-            "mlp__hidden_layer_sizes": [(50,), (100,), (50, 50)],
-            "mlp__activation": ["relu", "tanh"],
-            "mlp__alpha": [0.0001, 0.001, 0.01],
+            "max_depth": [2, 3, 5],
+            "n_estimators": [100, 300],
+            "learning_rate": [0.05, 0.1],
         },
         cv=3,
         n_jobs=16,
@@ -130,11 +127,16 @@ def train_model(X_train, y_train):
 
 
 def compute_shap(clf, X_train, X_test):
-    """SHAP values of the positive class and the (constant) base value E[f(X)]."""
-    # ``clf`` scales its input internally, so the explainer must see raw X.
-    explainer = shap.Explainer(clf.predict_proba, X_train)
-    explanation = explainer(X_test)
-    return explanation.values[:, :, -1], float(np.mean(explanation.base_values[:, -1]))
+    """Exact interventional TreeSHAP of the predicted probability of the positive class.
+
+    The background is the whole training set, so the values satisfy
+    ``sum(SHAP) + base_value = predict_proba`` and the base value is the mean training score.
+    """
+    masker = shap.maskers.Independent(X_train, max_samples=len(X_train))
+    explainer = shap.TreeExplainer(clf, data=masker, feature_perturbation="interventional",
+                                   model_output="probability")
+    values = explainer.shap_values(X_test)
+    return np.asarray(values), float(np.ravel(explainer.expected_value)[0])
 
 
 def compute_explainertfm(X_train, X_test, y_train_scores, y_test_scores):
