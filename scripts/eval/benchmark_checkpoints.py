@@ -165,6 +165,13 @@ def main():
         "output (and no correction). 'none' (default) scores the raw model.",
     )
     parser.add_argument(
+        "--quantile-transform",
+        choices=["true", "false"],
+        default="true",
+        help="ExplainerTFM(quantile_transform=...): map the numeric features to their "
+        "background quantiles before the model (default: true, the class default).",
+    )
+    parser.add_argument(
         "--shard",
         default=None,
         help="i/N: evaluate every N-th dataset (for SLURM arrays).",
@@ -243,6 +250,7 @@ def main():
                         inference_precision=inference_precision,
                         correction_clamp=args.correction_clamp,
                         r2_threshold=_parse_r2_threshold(args.r2_threshold),
+                        quantile_transform=args.quantile_transform == "true",
                     )
                     xai.fit(X_fit[:, perm], y_fit)
                     # A joint head embedded in the checkpoint is auto-loaded

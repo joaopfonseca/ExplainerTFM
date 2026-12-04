@@ -14,6 +14,7 @@ from torch.types import _dtype
 from sklearn import config_context
 from sklearn.base import TransformerMixin, check_is_fitted
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import QuantileTransformer
 
 
 # from tabpfn import TabPFNRegressor
@@ -276,6 +277,7 @@ class ExplainerTFM:  # (TabPFNRegressor):
         fresh_head: bool = False,
         correction_clamp: float | None = None,
         r2_threshold: float | None = 0.9,
+        quantile_transform: bool = True,
     ):
         self.n_estimators = n_estimators
         self.categorical_features_indices = categorical_features_indices
@@ -322,6 +324,13 @@ class ExplainerTFM:  # (TabPFNRegressor):
         if r2_threshold is not None and not 0.0 < float(r2_threshold) <= 1.0:
             raise ValueError("r2_threshold must be in (0, 1] or None")
         self.r2_threshold = None if r2_threshold is None else float(r2_threshold)
+        # Map every numeric feature (non-categorical, more than
+        # ``QUANTILE_MIN_UNIQUE`` distinct values in the background data) to its
+        # quantile in the background data before the model sees it. Heavy-tailed
+        # or badly scaled features otherwise degrade the attributions. The
+        # linear passthrough keeps using the original features, so its exact
+        # linear SHAP values are unaffected.
+        self.quantile_transform = bool(quantile_transform)
         if self.use_item_states and task_mode != "single-pass":
             raise ValueError(
                 "use_item_states requires task_mode='single-pass'"
@@ -377,6 +386,8 @@ class ExplainerTFM:  # (TabPFNRegressor):
             fit_encoder=True,  # type: ignore
         )
         self.preprocessor_ = ord_encoder
+        self.X_raw_ = X
+        X = self._fit_quantile_transform(X)
 
         possible_target_transforms = (
             ReshapeFeatureDistributionsStep.get_all_preprocessors(
@@ -620,6 +631,44 @@ class ExplainerTFM:  # (TabPFNRegressor):
             return None
         return self.head_.state_dict()
 
+    QUANTILE_MIN_UNIQUE = 10
+
+    def _fit_quantile_transform(self, X: np.ndarray) -> np.ndarray:
+        """Fit the per-feature quantile maps on the background data and apply them to it."""
+        self.quantile_columns_ = np.array([], dtype=int)
+        self.quantile_transformer_ = None
+        if not self.quantile_transform:
+            return X
+        X = np.asarray(X, dtype=np.float64)
+        categorical = set(self.inferred_categorical_indices_ or [])
+        cols = np.array(
+            [
+                j
+                for j in range(X.shape[1])
+                if j not in categorical
+                and len(np.unique(X[:, j][~np.isnan(X[:, j])])) > self.QUANTILE_MIN_UNIQUE
+            ],
+            dtype=int,
+        )
+        if len(cols) == 0:
+            return X
+        self.quantile_columns_ = cols
+        self.quantile_transformer_ = QuantileTransformer(
+            n_quantiles=min(1000, len(X)),
+            output_distribution="uniform",
+            random_state=0,
+        ).fit(X[:, cols])
+        return self._apply_quantile_transform(X)
+
+    def _apply_quantile_transform(self, X: np.ndarray) -> np.ndarray:
+        if getattr(self, "quantile_transformer_", None) is None:
+            return X
+        X = np.array(X, dtype=np.float64, copy=True)
+        X[:, self.quantile_columns_] = self.quantile_transformer_.transform(
+            X[:, self.quantile_columns_]
+        )
+        return X
+
     def _fit_linear_prior(self, X, y):
         """Fit the OLS surrogate used as the per-slot prior (v3).
 
@@ -659,7 +708,7 @@ class ExplainerTFM:  # (TabPFNRegressor):
             UserWarning,
             stacklevel=3,
         )
-        X = np.asarray(self._prepare_predict_input(X), dtype=np.float64)
+        X = np.asarray(self._encode_input(X), dtype=np.float64)
         return (X - self.passthrough_mean_) * self.passthrough_coef_
 
     @staticmethod
@@ -917,7 +966,7 @@ class ExplainerTFM:  # (TabPFNRegressor):
             if getattr(self, "model_", None) is not None:
                 self.model_.features_per_group = 1
 
-        self._fit_passthrough(X, y)
+        self._fit_passthrough(self.X_raw_, y)
 
         # Confidence scalar attached to the prior (CV R^2 of the OLS fit).
         self.linear_prior_r2_ = (
@@ -1252,6 +1301,10 @@ class ExplainerTFM:  # (TabPFNRegressor):
         return logit_to_output(output_type=output_type)
 
     def _prepare_predict_input(self, X: XType) -> np.ndarray:
+        """Model input for ``X``: the ``fit``-time encoding plus the quantile transform."""
+        return self._apply_quantile_transform(self._encode_input(X))
+
+    def _encode_input(self, X: XType) -> np.ndarray:
         """Apply the same dtype and text/NA handling used during ``fit``.
 
         Fitting ordinal-encodes text/categorical columns. The same encoding
