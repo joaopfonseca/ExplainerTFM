@@ -51,9 +51,10 @@ import numpy as np
 
 # Initialize the explainer
 explainer = ExplainerTFM(
-    n_estimators=1,
+    model_path="checkpoints/final_model.ckp",
     device="auto",  # Automatically selects GPU/CPU
-    fit_mode="fit_with_cache"
+    r2_threshold=0.9,  # exact linear SHAP when a linear fit of the scores reaches this R^2
+    quantile_transform=True,  # map numeric features to their background quantiles
 )
 
 # Fit on background data
@@ -72,25 +73,12 @@ corrected_explanations = explainer.apply_correction(
 )
 ```
 
-### Fine-tuning on Custom Data
+### Training
 
-Note: Fine-tuning was working at some point but may require adjustments since
-some things were modified in the meantime and we haven't tested this method
-since.
+Training uses online synthetic data with exact do-Shapley labels:
 
-```python
-import torch.optim as optim
-
-# Prepare optimizer
-optimizer = optim.Adam(explainer.model_.parameters(), lr=1e-4)
-
-# Fine-tune with SHAP values as ground truth
-for epoch in range(num_epochs):
-    loss = explainer.finetune(optimizer, X_train, y_train, shap_values)
-    print(f"Epoch {epoch}: Loss = {loss}")
-
-# Save the fine-tuned model
-explainer.save_foundation_model("path/to/model.ckpt")
+```bash
+./scripts/start_explainertfm.sh          # see scripts/train/train_explainertfm.py for all options
 ```
 
 ## Architecture

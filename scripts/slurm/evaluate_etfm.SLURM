@@ -50,7 +50,7 @@ for family in ${FAMILIES}; do
   python -u scripts/eval/benchmark_checkpoints.py \
     --results-pkl "${GT}/${family}" \
     --models etfm=checkpoints/final_model.ckp \
-    --device auto --inference-precision float32 --mode auto --r2-threshold "${R2_THRESHOLD}" \
+    --device auto --inference-precision float32 --r2-threshold "${R2_THRESHOLD}" \
     --shard "${SLURM_ARRAY_TASK_ID}/${N_SHARDS}" \
     --save-predictions "${PRED}/${family}" --resume \
     --output "${LOGS}/etfm/${family}/shard${SLURM_ARRAY_TASK_ID}.csv" \

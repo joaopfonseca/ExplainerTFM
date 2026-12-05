@@ -6,8 +6,9 @@ It keeps the notebook's training contract unchanged:
   * data is generated online by :class:`TrainingBatchIterator` (no pickle
     files), each batch carrying ``X, y, shap, executor_configs,
     feature_exp_std``;
-  * for every feature we call ``xai.forward(...)`` against the borrowed
-    executor and minimize ``xai.bardist_(logits.T, shap / feature_exp_std)``;
+  * one backbone forward over the whole dataset (single-pass task), the attribution head
+    predicts all attributions at once and the loss is the MSE to the exact do-Shapley
+    labels plus an efficiency penalty;
   * one optimizer step per epoch (a "batch" is one generated dataset).
 
 On top of the notebook it adds:
@@ -55,10 +56,7 @@ from torch import optim
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from explainertfm.base import ExplainerTFM  # noqa: E402
-from explainertfm.model.attribution_head import (  # noqa: E402
-    bucket_means,
-    efficiency_penalty,
-)
+from explainertfm.model.attribution_head import efficiency_penalty  # noqa: E402
 from explainertfm.train.synthetic_data import (  # noqa: E402
     SyntheticDataGenerator,
     TrainingBatchIterator,
@@ -145,10 +143,10 @@ def save_checkpoint(
         "data_start_index": int(data_start_index),
         "rng_state": rng.bit_generator.state,
         "config": vars(args),
-        "task_mode": getattr(args, "task_mode", "explanation"),
-        "features_per_group": getattr(xai, "features_per_group", None),
-        "use_item_states": getattr(xai, "use_item_states", False),
-        "strict_item_layout": getattr(xai, "strict_item_layout", False),
+        "task_mode": ExplainerTFM.TASK_MODE,
+        "features_per_group": ExplainerTFM.FEATURES_PER_GROUP,
+        "use_item_states": True,
+        "strict_item_layout": True,
     }
     if getattr(xai, "head_", None) is not None:
         payload["head_state_dict"] = xai.head_state_dict()
@@ -324,13 +322,7 @@ def parse_args(argv=None):
     )
 
     # Joint attribution head
-    j = p.add_argument_group("joint attribution head")
-    j.add_argument(
-        "--joint-head",
-        action="store_true",
-        default=False,
-        help="Train the joint multi-attribution head alongside the backbone.",
-    )
+    j = p.add_argument_group("attribution head")
     j.add_argument(
         "--efficiency-weight",
         type=float,
@@ -360,94 +352,24 @@ def parse_args(argv=None):
         help="Largest number of feature slots (default: n_features_range[1]).",
     )
 
-    sp = p.add_argument_group("single-pass architecture")
-    sp.add_argument(
-        "--task-mode",
-        choices=["explanation", "single-pass"],
-        default="explanation",
-        help="'explanation' = one backbone task per feature (legacy); "
-        "'single-pass' = one backbone task over the whole dataset, with all "
-        "attributions predicted by the head in a single forward pass.",
-    )
+    sp = p.add_argument_group("data preprocessing")
     sp.add_argument(
         "--permute-features",
         action="store_true",
         default=False,
-        help="Single-pass only: apply a random column permutation to each "
-        "training dataset, permuting the SHAP targets identically (order "
-        "augmentation; alignment is preserved by construction).",
+        help="Apply a random column permutation to each training dataset, permuting the "
+        "SHAP targets identically (order augmentation; alignment is preserved by "
+        "construction).",
     )
     sp.add_argument(
-        "--linear-prior",
-        action="store_true",
-        default=False,
-        help="Single-pass only (v3): feed the LinearSHAP attribution of an OLS "
-        "surrogate fitted on (X, p_hat) as an extra per-slot head input, so "
-        "the head learns to correct the prior rather than produce "
-        "attributions from scratch.",
-    )
-    sp.add_argument(
-        "--prior-confidence",
-        action="store_true",
-        default=False,
-        help="Feed the prior's cross-validated R^2 as a per-dataset confidence "
-        "input so the head can calibrate how much to trust it.",
-    )
-    sp.add_argument(
-        "--residual",
-        action="store_true",
-        default=False,
-        help="Head predicts a correction around the prior (zero-initialised "
-        "output layer, so training starts exactly at the prior).",
-    )
-    sp.add_argument(
-        "--item-states",
-        action="store_true",
-        default=False,
-        help="Single-pass only (v4): feed per-feature encoder-item states to "
-        "the head instead of a single replicated row embedding. Requires the "
-        "encoder to be ungrouped (--features-per-group 1).",
-    )
-    sp.add_argument(
-        "--features-per-group",
-        type=int,
-        default=None,
-        help="Override the encoder's feature grouping (1 = one item per "
-        "feature). Default: keep the checkpoint's value.",
-    )
-    sp.add_argument(
-        "--strict-item-layout",
+        "--quantile-transform",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Exact one-item-per-feature layout: keep the preprocessing width "
-        "equal to the number of raw features (no SVD components, no "
-        "fingerprint column, no constant-column removal, plain ordinal "
-        "encoding). Enabled by default; use --no-strict-item-layout to "
-        "reproduce the legacy (v2-v4) preprocessing.",
-    )
-    sp.add_argument(
-        "--fresh-head",
-        action="store_true",
-        default=False,
-        help="Ignore an attribution head embedded in --model-path and build a "
-        "fresh one (used when re-initialising a backbone under a new "
-        "preprocessing layout).",
+        help="Map the numeric features to their quantiles before the network sees them, "
+        "as ExplainerTFM(quantile_transform=True) does at inference (default).",
     )
 
     args = p.parse_args(argv)
-
-    if args.linear_prior and args.task_mode != "single-pass":
-        p.error("--linear-prior requires --task-mode single-pass")
-    if args.permute_features and args.task_mode != "single-pass":
-        p.error("--permute-features requires --task-mode single-pass")
-    if args.prior_confidence and not args.linear_prior:
-        p.error("--prior-confidence requires --linear-prior")
-    if args.residual and not args.linear_prior:
-        p.error("--residual requires --linear-prior")
-    if args.item_states and args.task_mode != "single-pass":
-        p.error("--item-states requires --task-mode single-pass")
-    if args.item_states and args.features_per_group != 1:
-        p.error("--item-states requires --features-per-group 1")
 
     # Normalise tuple-like args and record the exact resume-relevant data config.
     args.n_features_range = tuple(args.n_features_range)
@@ -493,11 +415,8 @@ def make_data_iterator(args, start_index=0):
         device="cpu",
         random_state=args.seed,
         verbose=False,
-        task_mode=getattr(args, "task_mode", "explanation"),
-        permute_features=getattr(args, "permute_features", False),
-        linear_prior=getattr(args, "linear_prior", False),
-        item_states=getattr(args, "item_states", False),
-        strict_item_layout=getattr(args, "strict_item_layout", True),
+        permute_features=args.permute_features,
+        quantile_transform=args.quantile_transform,
     )
 
 
@@ -524,22 +443,14 @@ def train(args, logger):
         "n_layers": args.head_n_layers,
         "nhead": args.head_nhead,
         "max_features": args.head_max_features or args.n_features_range[1],
-        "use_confidence": args.prior_confidence,
-        "residual": args.residual,
     }
     xai = ExplainerTFM(
         fit_mode="low_memory",
         model_path=args.model_path,
         random_state=args.seed,
         device=device,
-        joint_head=args.joint_head or args.task_mode == "single-pass",
         head_kwargs=head_kwargs,
-        task_mode=args.task_mode,
-        use_linear_prior=args.linear_prior,
-        features_per_group=args.features_per_group,
-        use_item_states=args.item_states,
-        strict_item_layout=args.strict_item_layout,
-        fresh_head=args.fresh_head,
+        quantile_transform=args.quantile_transform,
     )
     xai._initialize_model_variables()
     xai.model_.train()
@@ -660,149 +571,52 @@ def train(args, logger):
                 shap_batch = batch["shap"][indices][-args.num_samples:]
                 executor_configs = batch["executor_configs"]
 
-                if args.task_mode == "single-pass":
-                    # One backbone forward over the whole dataset.
-                    xai.executor_ = executor_configs
-                    xai.executor_[0].model = xai.model_
-                    xai.executor_[0].use_torch_inference_mode(False)
-                    n_rows = X_batch.shape[0]
-                    n_feats = X_batch.shape[1]
-                    with torch.enable_grad():
-                        if args.item_states:
-                            # Per-feature encoder items (v4).
-                            embeddings = xai._single_pass_item_states(
-                                X_batch, y_batch,
-                                mapping=batch.get("item_mapping"),
-                            )
-                        else:
-                            emb = xai._single_pass_embeddings(
-                                X_batch, y_batch
-                            )
-                            embeddings = emb.view(n_rows, 1, -1).expand(
-                                -1, n_feats, -1
-                            )
-                    features_t = torch.tensor(
-                        X_batch, dtype=torch.float32, device=xai.device_
+                # One backbone forward over the whole dataset.
+                xai.executor_ = executor_configs
+                xai.executor_[0].model = xai.model_
+                xai.executor_[0].use_torch_inference_mode(False)
+                with torch.enable_grad():
+                    embeddings = xai._item_states(X_batch, y_batch)  # (n, d, emb)
+                features_t = torch.tensor(
+                    X_batch, dtype=torch.float32, device=xai.device_
+                )
+                score_t = torch.tensor(
+                    y_batch, dtype=torch.float32, device=xai.device_
+                )
+                prior = batch.get("prior")
+                conf = batch.get("prior_r2")
+                if prior is None or conf is None or not np.isfinite(conf):
+                    raise RuntimeError(
+                        "the batch has no finite linear prior / prior_r2."
                     )
-                    score_t = torch.tensor(
-                        y_batch, dtype=torch.float32, device=xai.device_
-                    )
-                    prior_t = None
-                    if args.linear_prior:
-                        prior = batch.get("prior")
-                        if prior is None:
-                            raise RuntimeError(
-                                "--linear-prior was requested but the batch "
-                                "iterator did not produce a prior."
-                            )
-                        prior_t = torch.tensor(
-                            prior, dtype=torch.float32, device=xai.device_
-                        )
-                    conf_t = None
-                    if args.prior_confidence:
-                        conf = batch.get("prior_r2")
-                        if conf is None or not np.isfinite(conf):
-                            raise RuntimeError(
-                                "--prior-confidence was requested but the "
-                                "batch has no finite prior_r2."
-                            )
-                        conf_t = torch.full(
-                            (n_rows,), float(conf),
-                            dtype=torch.float32, device=xai.device_,
-                        )
-                    pred = xai.head_(
-                        embeddings, features_t, score_t, prior_t, conf_t
-                    )  # (n, d)
-                    target = torch.tensor(
-                        shap_batch / batch["feature_exp_std"],
-                        dtype=torch.float32,
-                        device=xai.device_,
-                    )
-                    mse_loss = ((pred - target) ** 2).mean()
-                    # The exact do-Shapley labels satisfy sum_j phi_j = f(x) -
-                    # base_value, so their row sums are the efficiency target.
-                    target_sum = torch.tensor(
-                        shap_batch.sum(axis=1) / batch["feature_exp_std"],
-                        dtype=torch.float32,
-                        device=xai.device_,
-                    )
-                    eff_loss = efficiency_penalty(pred, target_sum)
-                    batch_loss = (
-                        mse_loss + args.efficiency_weight * eff_loss
-                    )
-                    epoch_head_losses.append(float(mse_loss.item()))
-                    epoch_eff_losses.append(float(eff_loss.item()))
-                else:
-                    batch_loss = 0.0
-                    feature_embeddings = []
-                    for feature_idx in range(X_batch.shape[1]):
-                        xai.executor_ = executor_configs
-                        xai.executor_[feature_idx].model = xai.model_
-                        xai.executor_[feature_idx].use_torch_inference_mode(False)
-
-                        with torch.enable_grad():
-                            if xai.head_ is not None:
-                                feature_logits, emb = xai.forward_with_embeddings(
-                                    X_batch, y_batch, feature_idx
-                                )
-                                feature_embeddings.append(emb)
-                            else:
-                                feature_logits, outputs, borders = xai.forward(
-                                    X_batch,
-                                    y_batch,
-                                    feature_idx=feature_idx,
-                                    only_return_standard_out=True,
-                                )
-                                del outputs, borders  # borders is a numpy array
-
-                        target_shap = torch.tensor(
-                            shap_batch[:, feature_idx] / batch["feature_exp_std"],
-                            dtype=torch.float32,
-                            device=xai.device_,
-                        )
-                        # bardist lives on CPU (no fit() call moved it to device).
-                        feature_loss = xai.bardist_(
-                            feature_logits.cpu().T, target_shap.cpu()
-                        ).mean()
-                        batch_loss = batch_loss + feature_loss
-
-                    batch_loss = batch_loss / X_batch.shape[1]
-
-                    if xai.head_ is not None:
-                        embeddings = torch.stack(feature_embeddings, dim=1)
-                        features_t = torch.tensor(
-                            X_batch, dtype=torch.float32, device=xai.device_
-                        )
-                        score_t = torch.tensor(
-                            y_batch, dtype=torch.float32, device=xai.device_
-                        )
-                        head_logits = xai.head_(embeddings, features_t, score_t)
-                        n_s, n_f, n_b = head_logits.shape
-                        flat = head_logits.reshape(n_s * n_f, n_b)
-                        target_flat = torch.tensor(
-                            shap_batch / batch["feature_exp_std"],
-                            dtype=torch.float32,
-                            device=xai.device_,
-                        ).reshape(-1)
-                        head_loss = xai.head_criterion_(
-                            flat.cpu(), target_flat.cpu()
-                        ).mean()
-                        means = bucket_means(
-                            flat, xai.head_centers_.to(flat.device)
-                        ).reshape(n_s, n_f)
-                        # The exact do-Shapley labels satisfy sum_j phi_j = f(x) -
-                        # base_value, so their row sums are the efficiency target.
-                        target_sum = torch.tensor(
-                            shap_batch.sum(axis=1) / batch["feature_exp_std"],
-                            dtype=torch.float32,
-                            device=xai.device_,
-                        )
-                        eff_loss = efficiency_penalty(means, target_sum)
-                        batch_loss = (
-                            batch_loss + head_loss + args.efficiency_weight * eff_loss
-                        )
-                        epoch_head_losses.append(float(head_loss.item()))
-                        epoch_eff_losses.append(float(eff_loss.item()))
+                prior_t = torch.tensor(
+                    prior[indices][-args.num_samples:], dtype=torch.float32,
+                    device=xai.device_,
+                )
+                conf_t = torch.full(
+                    (X_batch.shape[0],), float(conf),
+                    dtype=torch.float32, device=xai.device_,
+                )
+                pred = xai.head_(
+                    embeddings, features_t, score_t, prior_t, conf_t
+                )  # (n, d)
+                target = torch.tensor(
+                    shap_batch / batch["feature_exp_std"],
+                    dtype=torch.float32,
+                    device=xai.device_,
+                )
+                mse_loss = ((pred - target) ** 2).mean()
+                # The exact do-Shapley labels satisfy sum_j phi_j = f(x) -
+                # base_value, so their row sums are the efficiency target.
+                target_sum = torch.tensor(
+                    shap_batch.sum(axis=1) / batch["feature_exp_std"],
+                    dtype=torch.float32,
+                    device=xai.device_,
+                )
+                eff_loss = efficiency_penalty(pred, target_sum)
+                batch_loss = mse_loss + args.efficiency_weight * eff_loss
+                epoch_head_losses.append(float(mse_loss.item()))
+                epoch_eff_losses.append(float(eff_loss.item()))
 
                 if torch.isfinite(batch_loss):
                     epoch_losses.append(batch_loss)
@@ -885,13 +699,8 @@ def train(args, logger):
                     f"Grad Norm: {total_grad_norm:.3f}, LR: {current_lr:.2e}"
                 )
                 if epoch_head_losses:
-                    head_label = (
-                        "Attribution MSE"
-                        if args.task_mode == "single-pass"
-                        else "Head Loss"
-                    )
                     msg += (
-                        f", {head_label}: {np.mean(epoch_head_losses):.3f}"
+                        f", Attribution MSE: {np.mean(epoch_head_losses):.3f}"
                         f", Eff: {np.mean(epoch_eff_losses):.4f}"
                     )
                 if device.type == "cuda":

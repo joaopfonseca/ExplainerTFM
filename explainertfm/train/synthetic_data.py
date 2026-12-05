@@ -300,7 +300,7 @@ class TrainingBatchIterator:
 
     Replaces the pickle-file ``read_data`` pipeline: a background thread
     generates datasets with :class:`SyntheticDataGenerator`, runs
-    ``ExplainerTFM(fit_mode="low_memory").fit(X, y)`` to build the per-feature
+    ``ExplainerTFM(fit_mode="low_memory").fit(X, y)`` to build the
     preprocessing executors, drops the fitted model (keeping only executor
     configs), and queues the resulting batch dicts. Callers consume them with
     :meth:`next_batch`.
@@ -348,11 +348,8 @@ class TrainingBatchIterator:
         device="cpu",
         random_state=None,
         verbose=False,
-        task_mode="explanation",
         permute_features=False,
-        linear_prior=False,
-        item_states=False,
-        strict_item_layout=True,
+        quantile_transform=True,
     ):
         self.generator = generator if generator is not None else SyntheticDataGenerator()
         self.prefetch = max(1, int(prefetch))
@@ -363,11 +360,8 @@ class TrainingBatchIterator:
         self.device = device
         self.random_state = random_state
         self.verbose = verbose
-        self.task_mode = task_mode
         self.permute_features = bool(permute_features)
-        self.linear_prior = bool(linear_prior)
-        self.item_states = bool(item_states)
-        self.strict_item_layout = bool(strict_item_layout)
+        self.quantile_transform = bool(quantile_transform)
 
         self._queue = queue.Queue(maxsize=self.prefetch)
         self._stop = threading.Event()
@@ -395,8 +389,8 @@ class TrainingBatchIterator:
             idx.sort()
             X, y, shap = X[idx], y[idx], shap[idx]
 
-        if self.task_mode == "single-pass" and self.permute_features:
-            # Order augmentation for the single-pass task: permute the columns
+        if self.permute_features:
+            # Order augmentation: permute the columns
             # of X and the SHAP targets *identically*. Slot j of the readout
             # then corresponds to original feature ``perm[j]`` — alignment holds
             # by construction, so nothing needs reordering after the forward
@@ -411,39 +405,20 @@ class TrainingBatchIterator:
             # skip it before paying for the throwaway preprocessing fit.
             return None
 
-        prior = None
-        prior_r2 = None
-        if self.task_mode == "single-pass" and self.linear_prior:
-            # LinearSHAP prior of an OLS surrogate fitted on (X, y). Computed
-            # after the column permutation, so slots stay aligned with X/shap.
-            design = np.column_stack([X, np.ones(len(X))])
-            coef, *_ = np.linalg.lstsq(design, y, rcond=None)
-            prior = ((X - X.mean(axis=0)) * coef[:-1]) / feature_exp_std
-            prior_r2 = ExplainerTFM._linear_r2_cv(X, y)
-
         xai = ExplainerTFM(
             fit_mode="low_memory",
             random_state=self.random_state,
             device="cpu",
-            task_mode=self.task_mode,
-            use_item_states=self.item_states,
-            strict_item_layout=self.strict_item_layout,
+            r2_threshold=None,
+            quantile_transform=self.quantile_transform,
         )
         xai.fit(X, y)
-        item_mapping = None
-        if self.task_mode == "single-pass" and self.item_states:
-            # With the exact one-item-per-feature layout the encoder emits one
-            # item per raw feature, in raw column order.
-            n_preprocessed = int(
-                np.asarray(xai.executor_[0].X_trains[0]).shape[1]
-            )
-            if n_preprocessed != X.shape[1]:
-                raise RuntimeError(
-                    "item-state preprocessing changed the column count: "
-                    f"{X.shape[1]} raw features -> {n_preprocessed} "
-                    "preprocessed columns"
-                )
-            item_mapping = np.arange(X.shape[1], dtype=int)
+        # What the network sees: the features after the (optional) quantile transform. The
+        # LinearSHAP prior of an OLS surrogate is computed on them, after the column
+        # permutation, so slots stay aligned with X/shap.
+        X = xai.X_
+        prior = xai._linear_prior(X) / feature_exp_std
+        prior_r2 = xai.linear_prior_r2_
         # Drop the fitted model; keep only the preprocessing executor configs.
         del xai.model_
         for executor in xai.executor_:
@@ -458,7 +433,6 @@ class TrainingBatchIterator:
             "shap": shap,
             "prior": prior,
             "prior_r2": prior_r2,
-            "item_mapping": item_mapping,
             "executor_configs": xai.executor_,
             "feature_exp_std": feature_exp_std,
             # Provenance: lets the trainer persist the exact dataset index so a
