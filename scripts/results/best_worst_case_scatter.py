@@ -61,7 +61,7 @@ def load_pair(family: str, dataset: str):
     slug = normalize_name(dataset)
     with open(PICKLES_DIR / "ground_truth" / family / f"{slug}.pkl", "rb") as f:
         gt = pickle.load(f)
-    with open(PICKLES_DIR / "predictions_passthrough" / family / "etfm" / f"{slug}.pkl", "rb") as f:
+    with open(PICKLES_DIR / "predictions_passthrough_qt" / family / "etfm" / f"{slug}.pkl", "rb") as f:
         pred = pickle.load(f)
     return gt["shap"], pred[PRED_KEY], bool(pred["passthrough_active"])
 

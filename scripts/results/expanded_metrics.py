@@ -175,8 +175,10 @@ def _load_pair(root: Path, family: str, slug: str):
     with open(root / "ground_truth" / family / f"{slug}.pkl", "rb") as f:
         gt = pickle.load(f)
     files = {}
-    for kind in ("etfm", "surrogates"):
-        with open(root / "predictions" / family / kind / f"{slug}.pkl", "rb") as f:
+    # ETFM (raw model, quantile transform, no passthrough) and the surrogates come from
+    # different runs: ``predictions_qt`` and ``predictions``.
+    for kind, folder in (("etfm", "predictions_qt"), ("surrogates", "predictions")):
+        with open(root / folder / family / kind / f"{slug}.pkl", "rb") as f:
             files[kind] = pickle.load(f)
     preds = {m: files[kind][key] for m, (kind, key) in METHODS.items() if key in files[kind]}
     times = {}
@@ -189,12 +191,14 @@ def _load_pair(root: Path, family: str, slug: str):
 
 
 def load_cluster_etfm(root: Path, family: str, slug: str):
-    """Main ETFM prediction from the ``predictions_passthrough`` run, or None if it is missing.
+    """Main ETFM prediction from the ``predictions_passthrough_qt`` run, or None if it is missing.
+
+    The run uses the quantile transform and the linear passthrough.
 
     That run scores ``ExplainerTFM(r2_threshold=0.9)``: the corrected output, or the exact linear
     SHAP where the passthrough fired. Returns ``(prediction, r2, passthrough_active)``.
     """
-    path = root / "predictions_passthrough" / family / "etfm" / f"{slug}.pkl"
+    path = root / "predictions_passthrough_qt" / family / "etfm" / f"{slug}.pkl"
     if not path.exists():
         return None
     with open(path, "rb") as f:

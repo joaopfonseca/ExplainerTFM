@@ -121,7 +121,7 @@ def test_apply_passthrough_passes_through_linear_shap_only_when_fit_is_good():
 
 def test_load_cluster_etfm_reads_the_passthrough_run(tmp_path):
     import pickle
-    folder = tmp_path / "predictions_passthrough" / "logreg" / "etfm"
+    folder = tmp_path / "predictions_passthrough_qt" / "logreg" / "etfm"
     folder.mkdir(parents=True)
     pred = np.arange(6.0).reshape(3, 2)
     with open(folder / "toy.pkl", "wb") as f:
