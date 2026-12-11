@@ -118,10 +118,16 @@ def shap_values(model: Pipeline, family: str, X_train, X_test, method: str,
 
 
 def run_pair(datasets: ExpandedDatasets, name: str, family: str, method: str,
-             max_evals: int = 1000) -> dict:
-    """Split, fit and explain one pair; returns the artifact dictionary."""
+             max_evals: int = 1000, n_jobs: int | None = None) -> dict:
+    """Split, fit and explain one pair; returns the artifact dictionary.
+
+    ``n_jobs`` sets the thread count of the base model's own parallelism (random forest,
+    XGBoost, k-NN); the predictions, and so the SHAP values, do not depend on it.
+    """
     X_train, X_test, y_train, y_test = datasets.train_test_split(name)
     model = clone(FAMILIES[family])
+    if n_jobs is not None and "n_jobs" in model.steps[-1][1].get_params():
+        model.steps[-1][1].set_params(n_jobs=n_jobs)
     t0 = time.time()
     model.fit(X_train, y_train)
     fit_time = time.time() - t0
@@ -194,6 +200,9 @@ def main(argv=None) -> int:
     ap.add_argument("--shap-method", default="exact", choices=[*SHAP_METHODS, "auto"])
     ap.add_argument("--method-table", default=None, help="frozen JSON for --shap-method auto")
     ap.add_argument("--max-evals", type=int, default=1000, help="permutation SHAP budget")
+    ap.add_argument("--n-jobs", type=int, default=None,
+                    help="threads of the base model's own parallelism (RF, XGBoost, k-NN); "
+                         "BLAS threads follow OMP_NUM_THREADS. Used for timing runs.")
     ap.add_argument("--out-dir", default=str(GROUND_TRUTH_DIR))
     ap.add_argument("--data-home", default=None)
     ap.add_argument("--offline", action="store_true",
@@ -221,7 +230,7 @@ def main(argv=None) -> int:
         log = {"dataset": name, "family": family, "bucket": row.bucket, "n": row.n,
                "d": row.d, "shap_method": method}
         try:
-            artifact = run_pair(datasets, name, family, method, args.max_evals)
+            artifact = run_pair(datasets, name, family, method, args.max_evals, args.n_jobs)
         except Exception as exc:  # keep the array task alive; the log records it
             failures += 1
             tqdm.write(f"FAILED {name} / {family}: {type(exc).__name__}: {exc}")
