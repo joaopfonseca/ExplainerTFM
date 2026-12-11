@@ -1,32 +1,26 @@
-"""Multi-attribution readout for ExplainerTFM.
+"""Attribution readout for ExplainerTFM.
 
-Two backbone modes feed this module:
-
-* **per-feature** (legacy): the backbone runs once per feature (each on a task
-  whose target is that feature's value) and the head *mixes* the per-feature
-  query representations jointly, so all d attributions are produced together
-  and can be trained for cross-feature consistency (the efficiency identity
-  ``sum_j phi_j = f(x) - base_value``).
-* **single-pass**: the backbone runs once over the whole dataset (a plain
-  score-regression task); the query-row embedding ``h`` is shared across slots
-  and expanded, so each slot is conditioned on ``h``, its own value and the
-  score. This is the ``(n, m, p_hat) -> (n, m)`` architecture.
+The backbone runs once over the whole dataset (a plain score-regression task); its encoder
+emits one item state ``h_j`` per feature and query row. Each slot is conditioned on its ``h_j``,
+its own value and the score, and the head predicts all ``d`` attributions together. This allows
+training for cross-feature consistency (the efficiency identity
+``sum_j phi_j = f(x) - base_value``).
 
 Input, per query row: one token per feature slot ``j``,
 
-    token_j = proj(cat(h_j, x_j, score)) + slot_embedding_j
+    token_j = proj(cat(h_j, x_j, score, [prior_j], [confidence])) + slot_embedding_j
 
-where ``h_j`` is the backbone ``test_embeddings`` for feature ``j``'s task (or
-the shared single-pass embedding), ``x_j`` is the query row's value for feature
-``j`` and ``score`` is the model score (p_hat). The tokens of a row are mixed
-by a small transformer encoder over the feature slots; each slot is then
-projected to a prediction.
+where ``x_j`` is the query row's value for feature ``j``, ``score`` is the model score
+(p_hat), and the optional ``prior_j`` (linear-SHAP attribution) and ``confidence`` (fit
+quality of that linear prior) channels are present when the head is built with ``use_prior``
+and ``use_confidence``. The tokens of a row are mixed by a small transformer encoder over the
+feature slots; each slot is then projected to a prediction.
 
-Output: with ``output="distribution"`` (default) ``logits`` of shape
-``(n_samples, n_features, n_buckets)``, read on the (possibly downsampled)
-TabPFN bar-distribution borders on the normalized attribution scale
-(``phi / feature_exp_std``). With ``output="scalar"`` a point estimate of shape
-``(n_samples, n_features)`` on the same normalized scale — no PDF.
+Output: with ``output="scalar"`` (the shipped checkpoint) a point estimate of shape
+``(n_samples, n_features)`` on the normalized attribution scale (``phi / feature_exp_std``);
+with ``residual=True`` it is ``prior + correction``. With ``output="distribution"`` the head
+returns ``logits`` of shape ``(n_samples, n_features, n_buckets)`` read on the (possibly
+downsampled) TabPFN bar-distribution borders.
 """
 
 from __future__ import annotations
@@ -96,7 +90,7 @@ def downsample_borders(borders, n_buckets: int) -> torch.Tensor:
 
 
 class AttributionHead(nn.Module):
-    """Small slot-mixer over per-feature backbone representations.
+    """Small slot-mixer over the per-feature backbone item states of each query row.
 
     Args:
         emb_dim: Backbone embedding dimension (``h_j``).
@@ -233,11 +227,11 @@ class AttributionHead(nn.Module):
         prior: torch.Tensor | None = None,
         confidence: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        """Predict all features' attribution-bucket logits jointly.
+        """Predict all features' attributions jointly.
 
         Args:
-            embeddings: ``(n_samples, n_features, emb_dim)`` per-feature
-                backbone representations (``test_embeddings``).
+            embeddings: ``(n_samples, n_features, emb_dim)`` backbone item state of
+                each feature for the query row (``h_j``).
             features: ``(n_samples, n_features)`` raw query feature values.
             score: ``(n_samples,)`` or ``(n_samples, 1)`` model score.
             prior: Optional ``(n_samples, n_features)`` surrogate attribution
