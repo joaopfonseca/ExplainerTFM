@@ -108,3 +108,6 @@ venv/
 
 # local planning notes
 .opencode/
+
+# External baselines (cloned code and weights, not redistributed)
+third_party/

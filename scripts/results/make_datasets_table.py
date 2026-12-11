@@ -67,11 +67,11 @@ def dataset_rows(pickles: Path) -> pd.DataFrame:
 
 def summary_tex(df: pd.DataFrame) -> str:
     lines = [r"\begin{tabular}{lrrrrrr}", r"\toprule",
-             r"Dataset & $n$ & $d$ & Classes & Maj/Min & IR & $n_{\mathrm{test}}$ \\"]
+             r"Dataset & $n$ & $m$ & Classes & Maj/Min & IR & $n_{\mathrm{test}}$ \\"]
     for bucket in BUCKETS:
         sub = df[df.bucket == bucket].sort_values("dataset", key=lambda s: s.map(pretty_name).str.lower())
         lines += [r"\midrule",
-                  rf"\multicolumn{{7}}{{l}}{{\emph{{$d \in {bucket}$ ({len(sub)} datasets)}}}} \\"]
+                  rf"\multicolumn{{7}}{{l}}{{\emph{{$m \in {bucket}$ ({len(sub)} datasets)}}}} \\"]
         for r in sub.itertuples():
             name = tex_escape(pretty_name(r.dataset))
             if r.excluded:

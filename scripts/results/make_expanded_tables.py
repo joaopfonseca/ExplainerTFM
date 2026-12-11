@@ -42,10 +42,10 @@ BUCKETS = ["[3,7)", "[7,11)", "[11,15)"]
 METRIC_LABELS = {"pearson": "Pearson", "spearman": "Spearman", "jaccard": "Jaccard"}
 MAIN_METHODS = ["ETFM", "ETFM (no passthrough)", "ETFM (raw)"] + [
     f"{p}_n{n}" for p in ("MLP", "RFR", "TABPFN") for n in (2, 4, 6, 8, 10)]
-COMPARE = ["MLP_n10", "RFR_n10", "TABPFN_n10"]
+COMPARE = ["MLP_n10", "RFR_n10", "TABPFN_n10", "ShapPFN"]
 LABEL = {"ETFM": "ETFM", "ETFM (no passthrough)": "ETFM ($-$pt)",
          "ETFM (raw)": "ETFM ($-$pt, $-$c)", "MLP": "MLP", "RFR": "RF",
-         "TABPFN": "TabPFN"}
+         "TABPFN": "TabPFN", "ShapPFN": "ShapPFN"}
 COLUMNS = FAMILIES + ["all"]
 
 
@@ -124,10 +124,11 @@ def by_family_table(summary: pd.DataFrame, metric: str, with_ci: bool) -> str:
 ROW_GROUPS = [("ETFM", ["ETFM", "ETFM (no passthrough)", "ETFM (raw)"]),
               ("MLP", [f"MLP_n{n}" for n in (2, 6, 10)]),
               ("RF", [f"RFR_n{n}" for n in (2, 6, 10)]),
-              ("TabPFN", [f"TABPFN_n{n}" for n in (2, 6, 10)])]
+              ("TabPFN", [f"TABPFN_n{n}" for n in (2, 6, 10)]),
+              ("ShapPFN", ["ShapPFN"])]
 MAIN_ROWS = [m for _, methods in ROW_GROUPS for m in methods]
-BUCKET_LABELS = {"all": "All", "[3,7)": "$d\\in[3,7)$", "[7,11)": "$d\\in[7,11)$",
-                 "[11,15)": "$d\\in[11,15)$"}
+BUCKET_LABELS = {"all": "All", "[3,7)": "$m\\in[3,7)$", "[7,11)": "$m\\in[7,11)$",
+                 "[11,15)": "$m\\in[11,15)$"}
 
 
 def plain_cell(mean: float, rank: int) -> str:
@@ -180,7 +181,8 @@ def paper_table(summary: pd.DataFrame, metric: str, buckets: list[str], columns:
                 if group == "ETFM":
                     lead = f"  {label} & {name}" if i == 0 and g == 0 else f" & {name}"
                 else:
-                    lead = f"  & \\multirow{{{len(methods)}}}{{*}}{{{name}}}" if i == 0 else " & "
+                    lead = (f"  & {name}" if len(methods) == 1 else
+                            f"  & \\multirow{{{len(methods)}}}{{*}}{{{name}}}") if i == 0 else " & "
                 end = " \\vspace{0.1em}\\\\" if i == len(methods) - 1 and g < len(ROW_GROUPS) - 1 \
                     else " \\\\"
                 rows.append(f"{lead} & {n} & {cells(method)}{end}")
@@ -229,7 +231,7 @@ def per_dataset_table(per_dataset: pd.DataFrame, family: str, metric: str = "pea
         name = pretty_name(dataset)
         body.append([name, str(int(meta.loc[dataset, "d"])), str(int(meta.loc[dataset, "n"]))]
                     + cells)
-    header = ["Dataset", "$d$", "$n$", "ETFM", "no pass.", "MLP-10", "RF-10", "TabPFN-10"]
+    header = ["Dataset", "$m$", "$n$", "ETFM", "no pass.", "MLP-10", "RF-10", "TabPFN-10"]
     return latex_table(header, body)
 
 

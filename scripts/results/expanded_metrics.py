@@ -74,6 +74,7 @@ METHODS: dict[str, tuple[str, str]] = {
     NO_PASSTHROUGH: ("etfm", "explainertfm_statistical+additive"),
     "ETFM (raw)": ("etfm", "explainertfm"),
 }
+METHODS["ShapPFN"] = ("shappfn", "shappfn")  # optional: only if its predictions exist
 for _p in ("mlp", "rfr", "tabpfn"):
     for _n in (2, 4, 6, 8, 10):
         METHODS[f"{_p.upper()}_n{_n}"] = ("surrogates", f"{_p}_n{_n}")
@@ -175,14 +176,21 @@ def _load_pair(root: Path, family: str, slug: str):
     with open(root / "ground_truth" / family / f"{slug}.pkl", "rb") as f:
         gt = pickle.load(f)
     files = {}
+    shappfn = root / "predictions_shappfn" / family / "shappfn" / f"{slug}.pkl"
+    if shappfn.exists():
+        with open(shappfn, "rb") as f:
+            files["shappfn"] = pickle.load(f)
     # ETFM (raw model, quantile transform, no passthrough) and the surrogates come from
     # different runs: ``predictions_qt`` and ``predictions``.
     for kind, folder in (("etfm", "predictions_qt"), ("surrogates", "predictions")):
         with open(root / folder / family / kind / f"{slug}.pkl", "rb") as f:
             files[kind] = pickle.load(f)
-    preds = {m: files[kind][key] for m, (kind, key) in METHODS.items() if key in files[kind]}
+    preds = {m: files[kind][key] for m, (kind, key) in METHODS.items()
+             if kind in files and key in files[kind]}
     times = {}
     for m, (kind, key) in METHODS.items():
+        if kind not in files:
+            continue
         t = files[kind].get(f"{key}_time", files[kind].get("explainertfm_time") if kind == "etfm"
                             else None)
         if t is not None:
